@@ -1,0 +1,10 @@
+{
+  "id": "task-045-missing-await-v5",
+  "category": "missing-await",
+  "variant": 5,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Await the task (top-level await) instead of assigning Task<int> to int.",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

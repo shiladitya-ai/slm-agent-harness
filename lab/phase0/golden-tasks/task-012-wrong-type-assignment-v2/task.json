@@ -1,0 +1,10 @@
+{
+  "id": "task-012-wrong-type-assignment-v2",
+  "category": "wrong-type-assignment",
+  "variant": 2,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Assign an integer literal instead of a string (or parse the string).",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

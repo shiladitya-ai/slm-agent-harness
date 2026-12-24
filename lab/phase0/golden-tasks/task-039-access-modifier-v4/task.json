@@ -1,0 +1,10 @@
+{
+  "id": "task-039-access-modifier-v4",
+  "category": "access-modifier",
+  "variant": 4,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Expose the value through a public property instead of accessing a private field.",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

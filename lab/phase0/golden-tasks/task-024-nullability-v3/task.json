@@ -1,0 +1,10 @@
+{
+  "id": "task-024-nullability-v3",
+  "category": "nullability",
+  "variant": 3,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Guard against null before dereferencing (name?.Length ?? 0).",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

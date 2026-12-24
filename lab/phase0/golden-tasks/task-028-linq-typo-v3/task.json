@@ -1,0 +1,10 @@
+{
+  "id": "task-028-linq-typo-v3",
+  "category": "linq-typo",
+  "variant": 3,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Fix the method name casing: OrderBy, and ensure System.Linq is available.",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

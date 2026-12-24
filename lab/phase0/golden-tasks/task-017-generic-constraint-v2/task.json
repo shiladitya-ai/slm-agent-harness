@@ -1,0 +1,10 @@
+{
+  "id": "task-017-generic-constraint-v2",
+  "category": "generic-constraint",
+  "variant": 2,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Call Max with a comparable type such as int instead of object.",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

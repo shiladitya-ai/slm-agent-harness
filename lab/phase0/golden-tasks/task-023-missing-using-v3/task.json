@@ -1,0 +1,10 @@
+{
+  "id": "task-023-missing-using-v3",
+  "category": "missing-using",
+  "variant": 3,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Add `using System.Collections.Generic;` (or rely on implicit usings in a project that disables them).",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

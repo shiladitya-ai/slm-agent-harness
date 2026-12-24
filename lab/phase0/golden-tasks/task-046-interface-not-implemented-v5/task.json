@@ -1,0 +1,10 @@
+{
+  "id": "task-046-interface-not-implemented-v5",
+  "category": "interface-not-implemented",
+  "variant": 5,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Implement Greet() in the class.",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}

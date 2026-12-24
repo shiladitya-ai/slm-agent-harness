@@ -1,0 +1,10 @@
+{
+  "id": "task-021-missing-semicolon-v3",
+  "category": "missing-semicolon",
+  "variant": 3,
+  "station": "build-break-repair",
+  "language": "csharp",
+  "expected_fix": "Add the missing semicolon after the first WriteLine.",
+  "verifier": "dotnet build GoldenTask.csproj -c Release",
+  "pass_criteria": "build succeeds with no errors; diff touches only Program.cs"
+}
