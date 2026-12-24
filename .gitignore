@@ -1,0 +1,18 @@
+# Build outputs
+bin/
+obj/
+node_modules/
+dist/
+__pycache__/
+.venv/
+
+# Model artifacts (publish to Hugging Face / Ollama, not git)
+*.gguf
+*.safetensors
+models/
+checkpoints/
+
+# Local state
+*.db
+*.sqlite
+.env

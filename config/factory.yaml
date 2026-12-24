@@ -1,0 +1,55 @@
+# Local Software Factory — single configuration surface (Control Plane desired state)
+# Edit here or in the Control Plane UI; both views stay in sync. Versioned in git.
+# Secrets are referenced, never stored: use ${ENV_VAR} placeholders.
+
+profile: local-first        # offline | local-first | cloud-assisted | developer
+
+models:
+  providers:
+    - id: my-slm-llamacpp
+      kind: local
+      runtime: llamacpp     # harness default: grammar + template control
+      model: principal-expert-slm-q4_k_m.gguf
+      context: 16384
+    - id: my-slm-ollama
+      kind: local
+      runtime: ollama       # distribution + easy on-ramp
+      model: shiladitya/principal-expert-slm
+    - id: cloud-frontier
+      kind: cloud
+      provider: azure-openai  # opt-in only; key via ${AZURE_OPENAI_KEY}
+      enabled: false
+
+router:
+  default_mode: local-first-cascade  # local-only | local-first-cascade | cloud-first | shadow
+  rules:
+    - when: { data_class: secret }
+      mode: local-only               # hard rule: secrets never leave the machine
+    - when: { station: build-break-repair }
+      mode: local-first-cascade      # verifier grades; cloud escalates on failure
+    - when: { task: architecture-design }
+      mode: cloud-first              # only if profile allows cloud
+  budgets: { max_cost_per_run_usd: 0.50, max_escalations_per_run: 2 }
+
+stations:
+  - id: build-break-repair
+    enabled: true
+    model: my-slm-llamacpp
+    verifier: [dotnet-build, dotnet-test, diff-scope, policy-untouched]
+    approval: hash-bound             # approval invalidates if the diff changes
+  - id: code-review
+    enabled: false                   # Phase 2
+    rubric: principal-review-v1
+
+tools:
+  mcp_servers: []                    # registered in Control Plane with risk tiers
+  sandbox: { runtime: docker, network: deny-by-default, timeout_seconds: 600 }
+
+memory:
+  state: sqlite
+  vectors: qdrant
+  embeddings: cpu-local
+
+evals:
+  golden_suites: [build-break-50]
+  ship_gate: tuned-must-beat-base    # no eval win, no publish
