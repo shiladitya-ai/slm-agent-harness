@@ -46,9 +46,9 @@ def vram_used_mib():
     except Exception:
         return None
 
-def stream_ollama(base_url, model, prompt, context):
+def stream_ollama(base_url, model, prompt, context, think=False):
     body = json.dumps({
-        "model": model, "stream": True,
+        "model": model, "stream": True, "think": think,
         "messages": [{"role": "user", "content": prompt}],
         "options": {"num_ctx": context, "temperature": 0.2},
     }).encode()
@@ -70,9 +70,11 @@ def stream_ollama(base_url, model, prompt, context):
     tps = (eval_count / (eval_ns / 1e9)) if eval_count and eval_ns else None
     return text, ttft, total, tps, eval_count
 
-def stream_openai(base_url, model, prompt, context):
+def stream_openai(base_url, model, prompt, context, think=False):
+    if not think:
+        prompt = prompt + " /no_think"
     body = json.dumps({
-        "model": model, "stream": True, "temperature": 0.2,
+        "model": model, "stream": True, "think": think, "temperature": 0.2,
         "messages": [{"role": "user", "content": prompt}],
     }).encode()
     req = urllib.request.Request(base_url.rstrip("/") + "/v1/chat/completions", data=body,
@@ -111,6 +113,7 @@ def main():
     ap.add_argument("--context", type=int, default=8192)
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out-dir", default=str(Path(__file__).parent / "results"))
+    ap.add_argument("--think", action="store_true", help="enable model thinking (default: off, harness baseline)")
     ap.add_argument("--dry-run", action="store_true", help="print prompts and exit (no server needed)")
     args = ap.parse_args()
     if args.dry_run:
@@ -123,7 +126,7 @@ def main():
     for name, prompt in PROMPTS.items():
         for run in range(1, args.runs + 1):
             before = vram_used_mib()
-            text, ttft, total, tps, tokens = stream(base_url, args.model, prompt, args.context)
+            text, ttft, total, tps, tokens = stream(base_url, args.model, prompt, args.context, think=args.think)
             after = vram_used_mib()
             row = {"prompt": name, "run": run, "ttft_s": round(ttft, 3) if ttft else None,
                    "total_s": round(total, 3), "tokens_per_sec": round(tps, 2) if tps else None,
@@ -139,7 +142,7 @@ def main():
     summary = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "provider": args.provider, "base_url": base_url, "model": args.model,
-        "context": args.context, "runs_per_prompt": args.runs,
+        "context": args.context, "runs_per_prompt": args.runs, "think": args.think,
         "median_ttft_s": med("ttft_s"), "median_tokens_per_sec": med("tokens_per_sec"),
         "peak_vram_mib": max([r["vram_after_mib"] for r in results if r["vram_after_mib"]] or [None]),
         "tool_json_validity": f"{sum(1 for r in tool_rows if r['json_valid'])}/{len(tool_rows)}",
@@ -148,7 +151,7 @@ def main():
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     safe_model = re.sub(r"[^A-Za-z0-9_.-]", "-", args.model)
-    path = out_dir / f"baseline-{args.provider}-{safe_model}-ctx{args.context}-{stamp}.json"
+    path = out_dir / f"baseline-{args.provider}-{safe_model}-ctx{args.context}-{'think' if args.think else 'nothink'}-{stamp}.json"
     path.write_text(json.dumps(summary, indent=2))
     print(f"\nSummary: median TTFT {summary['median_ttft_s']}s · median {summary['median_tokens_per_sec']} tok/s · "
           f"peak VRAM {summary['peak_vram_mib']} MiB · tool JSON {summary['tool_json_validity']}")
