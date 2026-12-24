@@ -4,14 +4,38 @@ using SpindleHarness.Core;
 // spindle repair <task-dir> [--yes] [--model qwen3:4b]
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 var argsList = args.ToList();
-if (argsList.Count < 2 || argsList[0] is not ("repair" or "review"))
+if (argsList.Count < 2 || argsList[0] is not ("repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
+    Console.WriteLine("       spindle mcp-server <workspace-root>");
+    Console.WriteLine("       spindle mcp-list <server-command...>");
+    Console.WriteLine("       spindle mcp-call <tool> <json-args> <server-command...>");
     return 2;
 }
 var modelIdx = argsList.IndexOf("--model");
 var modelName = modelIdx >= 0 && modelIdx + 1 < argsList.Count ? argsList[modelIdx + 1] : "qwen3:4b";
+if (argsList[0] == "mcp-server")
+{
+    await McpServer.RunAsync(Path.GetFullPath(argsList[1]), CancellationToken.None);
+    return 0;
+}
+if (argsList[0] is "mcp-list" or "mcp-call")
+{
+    var cmdStart = argsList[0] == "mcp-list" ? 1 : 3;
+    if (argsList.Count <= cmdStart) { Console.WriteLine("Missing server command"); return 2; }
+    using var client = new McpClient(argsList[cmdStart], string.Join(" ", argsList.Skip(cmdStart + 1)));
+    await client.InitializeAsync(CancellationToken.None);
+    var result = argsList[0] == "mcp-list"
+        ? await client.RequestAsync("tools/list", null, CancellationToken.None)
+        : await client.RequestAsync("tools/call", new
+          {
+              name = argsList[1],
+              arguments = JsonDocument.Parse(argsList[2]).RootElement.Clone(),
+          }, CancellationToken.None);
+    Console.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+    return 0;
+}
 var gateway = new OllamaGateway(model: modelName);
 
 if (argsList[0] == "review")
