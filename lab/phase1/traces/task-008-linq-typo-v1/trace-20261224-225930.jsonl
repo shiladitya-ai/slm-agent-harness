@@ -1,0 +1,5 @@
+{"ts":"2026-12-24T22:59:30.0573972+00:00","run":"75a64014a365","kind":"run_started","data":{"taskDir":"C:\\Users\\shila\\AppData\\Local\\Temp\\tmp9kxraiwj\\task-008-linq-typo-v1","policy":"policy-v1"}}
+{"ts":"2026-12-24T22:59:32.4015116+00:00","run":"75a64014a365","kind":"initial_build","data":{"Success":false}}
+{"ts":"2026-12-24T22:59:36.1805649+00:00","run":"75a64014a365","kind":"proposal","data":{"attempt":1,"RootCause":"The method name \u0027Orderby\u0027 is misspelled. The correct method name for ordering in LINQ is \u0027OrderBy\u0027 (with capital \u0027O\u0027 and \u0027r\u0027 not \u0027o\u0027)."}}
+{"ts":"2026-12-24T22:59:38.1049759+00:00","run":"75a64014a365","kind":"verify_build","data":{"attempt":1,"Success":true}}
+{"ts":"2026-12-24T22:59:38.1091466+00:00","run":"75a64014a365","kind":"run_finished","data":{"fromState":"Verifying","state":"Completed","detail":"Fixed on attempt 1: The method name \u0027Orderby\u0027 is misspelled. The correct method name for ordering in LINQ is \u0027OrderBy\u0027 (with capital \u0027O\u0027 and \u0027r\u0027 not \u0027o\u0027).","ModelCallsUsed":1}}

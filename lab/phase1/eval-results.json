@@ -1,0 +1,257 @@
+{
+  "model": "qwen3:4b",
+  "passed": 45,
+  "total": 50,
+  "results": [
+    {
+      "task": "task-001-missing-semicolon-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpes6by64w\\task-001-missing-semicolon-v1\\.spindle\\trace-20261224-232044.jsonl"
+    },
+    {
+      "task": "task-002-wrong-type-assignment-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpi0l4uwzb\\task-002-wrong-type-assignment-v1\\.spindle\\trace-20261224-232100.jsonl"
+    },
+    {
+      "task": "task-003-missing-using-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpkqt4y_s1\\task-003-missing-using-v1\\.spindle\\trace-20261224-232107.jsonl"
+    },
+    {
+      "task": "task-004-nullability-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpxn34f9dj\\task-004-nullability-v1\\.spindle\\trace-20261224-232116.jsonl"
+    },
+    {
+      "task": "task-005-missing-await-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpep3jpvmy\\task-005-missing-await-v1\\.spindle\\trace-20261224-232124.jsonl"
+    },
+    {
+      "task": "task-006-interface-not-implemented-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpv2vsz3a1\\task-006-interface-not-implemented-v1\\.spindle\\trace-20261224-232132.jsonl"
+    },
+    {
+      "task": "task-007-generic-constraint-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp7w1pgf_x\\task-007-generic-constraint-v1\\.spindle\\trace-20261224-232141.jsonl"
+    },
+    {
+      "task": "task-008-linq-typo-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpsa5i79a6\\task-008-linq-typo-v1\\.spindle\\trace-20261224-232152.jsonl"
+    },
+    {
+      "task": "task-009-access-modifier-v1",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpyxi1hxqk\\task-009-access-modifier-v1\\.spindle\\trace-20261224-232200.jsonl"
+    },
+    {
+      "task": "task-010-string-interpolation-v1",
+      "passed": false,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpoum7cfp6\\task-010-string-interpolation-v1\\.spindle\\trace-20261224-232209.jsonl"
+    },
+    {
+      "task": "task-011-missing-semicolon-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmppa_irfqv\\task-011-missing-semicolon-v2\\.spindle\\trace-20261224-232222.jsonl"
+    },
+    {
+      "task": "task-012-wrong-type-assignment-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpehyll31v\\task-012-wrong-type-assignment-v2\\.spindle\\trace-20261224-232230.jsonl"
+    },
+    {
+      "task": "task-013-missing-using-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpjoyd8uj6\\task-013-missing-using-v2\\.spindle\\trace-20261224-232238.jsonl"
+    },
+    {
+      "task": "task-014-nullability-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpgnqs5wpk\\task-014-nullability-v2\\.spindle\\trace-20261224-232246.jsonl"
+    },
+    {
+      "task": "task-015-missing-await-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp_c_9j9tm\\task-015-missing-await-v2\\.spindle\\trace-20261224-232254.jsonl"
+    },
+    {
+      "task": "task-016-interface-not-implemented-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpdnp7_dte\\task-016-interface-not-implemented-v2\\.spindle\\trace-20261224-232302.jsonl"
+    },
+    {
+      "task": "task-017-generic-constraint-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmppxbrrnk8\\task-017-generic-constraint-v2\\.spindle\\trace-20261224-232311.jsonl"
+    },
+    {
+      "task": "task-018-linq-typo-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpfhw7wt28\\task-018-linq-typo-v2\\.spindle\\trace-20261224-232320.jsonl"
+    },
+    {
+      "task": "task-019-access-modifier-v2",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpnfxw96i3\\task-019-access-modifier-v2\\.spindle\\trace-20261224-232328.jsonl"
+    },
+    {
+      "task": "task-020-string-interpolation-v2",
+      "passed": false,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmplyt0k49v\\task-020-string-interpolation-v2\\.spindle\\trace-20261224-232337.jsonl"
+    },
+    {
+      "task": "task-021-missing-semicolon-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp3clt3x9a\\task-021-missing-semicolon-v3\\.spindle\\trace-20261224-232350.jsonl"
+    },
+    {
+      "task": "task-022-wrong-type-assignment-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpizr151jb\\task-022-wrong-type-assignment-v3\\.spindle\\trace-20261224-232358.jsonl"
+    },
+    {
+      "task": "task-023-missing-using-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp3ips3gl2\\task-023-missing-using-v3\\.spindle\\trace-20261224-232406.jsonl"
+    },
+    {
+      "task": "task-024-nullability-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp8qwpd_sg\\task-024-nullability-v3\\.spindle\\trace-20261224-232413.jsonl"
+    },
+    {
+      "task": "task-025-missing-await-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmph3txg0ql\\task-025-missing-await-v3\\.spindle\\trace-20261224-232421.jsonl"
+    },
+    {
+      "task": "task-026-interface-not-implemented-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp2xs59a75\\task-026-interface-not-implemented-v3\\.spindle\\trace-20261224-232429.jsonl"
+    },
+    {
+      "task": "task-027-generic-constraint-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpguo3n2jw\\task-027-generic-constraint-v3\\.spindle\\trace-20261224-232437.jsonl"
+    },
+    {
+      "task": "task-028-linq-typo-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpq1a8eqaz\\task-028-linq-typo-v3\\.spindle\\trace-20261224-232445.jsonl"
+    },
+    {
+      "task": "task-029-access-modifier-v3",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpnzo7xr8b\\task-029-access-modifier-v3\\.spindle\\trace-20261224-232453.jsonl"
+    },
+    {
+      "task": "task-030-string-interpolation-v3",
+      "passed": false,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp498lz5mh\\task-030-string-interpolation-v3\\.spindle\\trace-20261224-232501.jsonl"
+    },
+    {
+      "task": "task-031-missing-semicolon-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp58tek3_3\\task-031-missing-semicolon-v4\\.spindle\\trace-20261224-232514.jsonl"
+    },
+    {
+      "task": "task-032-wrong-type-assignment-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpva5hnbx1\\task-032-wrong-type-assignment-v4\\.spindle\\trace-20261224-232521.jsonl"
+    },
+    {
+      "task": "task-033-missing-using-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp1klrb1z5\\task-033-missing-using-v4\\.spindle\\trace-20261224-232529.jsonl"
+    },
+    {
+      "task": "task-034-nullability-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp3shc7__g\\task-034-nullability-v4\\.spindle\\trace-20261224-232537.jsonl"
+    },
+    {
+      "task": "task-035-missing-await-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpk72f2pxo\\task-035-missing-await-v4\\.spindle\\trace-20261224-232545.jsonl"
+    },
+    {
+      "task": "task-036-interface-not-implemented-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpbl6b7ynr\\task-036-interface-not-implemented-v4\\.spindle\\trace-20261224-232553.jsonl"
+    },
+    {
+      "task": "task-037-generic-constraint-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp2uae9733\\task-037-generic-constraint-v4\\.spindle\\trace-20261224-232601.jsonl"
+    },
+    {
+      "task": "task-038-linq-typo-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmps512fph5\\task-038-linq-typo-v4\\.spindle\\trace-20261224-232612.jsonl"
+    },
+    {
+      "task": "task-039-access-modifier-v4",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpon7n28mh\\task-039-access-modifier-v4\\.spindle\\trace-20261224-232620.jsonl"
+    },
+    {
+      "task": "task-040-string-interpolation-v4",
+      "passed": false,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpdkhsrqsv\\task-040-string-interpolation-v4\\.spindle\\trace-20261224-232628.jsonl"
+    },
+    {
+      "task": "task-041-missing-semicolon-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp4_4z3mg_\\task-041-missing-semicolon-v5\\.spindle\\trace-20261224-232640.jsonl"
+    },
+    {
+      "task": "task-042-wrong-type-assignment-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp09uae_fi\\task-042-wrong-type-assignment-v5\\.spindle\\trace-20261224-232648.jsonl"
+    },
+    {
+      "task": "task-043-missing-using-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpnemxwfaa\\task-043-missing-using-v5\\.spindle\\trace-20261224-232656.jsonl"
+    },
+    {
+      "task": "task-044-nullability-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmppvhfc286\\task-044-nullability-v5\\.spindle\\trace-20261224-232704.jsonl"
+    },
+    {
+      "task": "task-045-missing-await-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpwn05bnvp\\task-045-missing-await-v5\\.spindle\\trace-20261224-232711.jsonl"
+    },
+    {
+      "task": "task-046-interface-not-implemented-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmp_vj275tx\\task-046-interface-not-implemented-v5\\.spindle\\trace-20261224-232719.jsonl"
+    },
+    {
+      "task": "task-047-generic-constraint-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpwne9yyd8\\task-047-generic-constraint-v5\\.spindle\\trace-20261224-232727.jsonl"
+    },
+    {
+      "task": "task-048-linq-typo-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpr242o3e1\\task-048-linq-typo-v5\\.spindle\\trace-20261224-232735.jsonl"
+    },
+    {
+      "task": "task-049-access-modifier-v5",
+      "passed": true,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmpcml9zodh\\task-049-access-modifier-v5\\.spindle\\trace-20261224-232743.jsonl"
+    },
+    {
+      "task": "task-050-string-interpolation-v5",
+      "passed": false,
+      "detail": "Trace: C:\\Users\\shila\\AppData\\Local\\Temp\\tmppnu9b7jd\\task-050-string-interpolation-v5\\.spindle\\trace-20261224-232752.jsonl"
+    }
+  ]
+}

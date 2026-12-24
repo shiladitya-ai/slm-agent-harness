@@ -1,0 +1,5 @@
+{"ts":"2026-12-24T23:27:35.6597579+00:00","run":"01c737c33d81","kind":"run_started","data":{"taskDir":"C:\\Users\\shila\\AppData\\Local\\Temp\\tmpr242o3e1\\task-048-linq-typo-v5","policy":"policy-v1"}}
+{"ts":"2026-12-24T23:27:37.7738772+00:00","run":"01c737c33d81","kind":"initial_build","data":{"Success":false}}
+{"ts":"2026-12-24T23:27:41.5000936+00:00","run":"01c737c33d81","kind":"proposal","data":{"attempt":1,"RootCause":"The method name \u0027Orderby\u0027 is misspelled. The correct method name for ordering in LINQ is \u0027OrderBy\u0027 (with capital \u0027O\u0027 and \u0027r\u0027 lowercase)."}}
+{"ts":"2026-12-24T23:27:43.3402041+00:00","run":"01c737c33d81","kind":"verify_build","data":{"attempt":1,"Success":true}}
+{"ts":"2026-12-24T23:27:43.3446306+00:00","run":"01c737c33d81","kind":"run_finished","data":{"fromState":"Verifying","state":"Completed","detail":"Fixed on attempt 1: The method name \u0027Orderby\u0027 is misspelled. The correct method name for ordering in LINQ is \u0027OrderBy\u0027 (with capital \u0027O\u0027 and \u0027r\u0027 lowercase).","ModelCallsUsed":1}}

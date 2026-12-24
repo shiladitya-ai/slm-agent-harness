@@ -1,0 +1,7 @@
+{"ts":"2026-12-24T23:21:41.0809711+00:00","run":"ebeaeb81cb04","kind":"run_started","data":{"taskDir":"C:\\Users\\shila\\AppData\\Local\\Temp\\tmp7w1pgf_x\\task-007-generic-constraint-v1","policy":"policy-v1"}}
+{"ts":"2026-12-24T23:21:43.341895+00:00","run":"ebeaeb81cb04","kind":"initial_build","data":{"Success":false}}
+{"ts":"2026-12-24T23:21:47.138476+00:00","run":"ebeaeb81cb04","kind":"proposal","data":{"attempt":1,"RootCause":"The generic method Max1 requires T to be IComparable\u003CT\u003E, but object does not have a comparable type (it\u0027s not a concrete type with a comparable implementation)."}}
+{"ts":"2026-12-24T23:21:48.9361465+00:00","run":"ebeaeb81cb04","kind":"verify_build","data":{"attempt":1,"Success":false}}
+{"ts":"2026-12-24T23:21:50.3430923+00:00","run":"ebeaeb81cb04","kind":"proposal","data":{"attempt":2,"RootCause":"The generic method Max1 requires T to be comparable, but object does not implement IComparable\u003Cobject\u003E (it\u0027s a base type with no comparison semantics)."}}
+{"ts":"2026-12-24T23:21:52.2575842+00:00","run":"ebeaeb81cb04","kind":"verify_build","data":{"attempt":2,"Success":true}}
+{"ts":"2026-12-24T23:21:52.2595563+00:00","run":"ebeaeb81cb04","kind":"run_finished","data":{"fromState":"Verifying","state":"Completed","detail":"Fixed on attempt 2: The generic method Max1 requires T to be comparable, but object does not implement IComparable\u003Cobject\u003E (it\u0027s a base type with no comparison semantics).","ModelCallsUsed":2}}

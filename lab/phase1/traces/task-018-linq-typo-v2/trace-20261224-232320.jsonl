@@ -1,0 +1,5 @@
+{"ts":"2026-12-24T23:23:20.0340328+00:00","run":"da9aa0788568","kind":"run_started","data":{"taskDir":"C:\\Users\\shila\\AppData\\Local\\Temp\\tmpfhw7wt28\\task-018-linq-typo-v2","policy":"policy-v1"}}
+{"ts":"2026-12-24T23:23:22.469714+00:00","run":"da9aa0788568","kind":"initial_build","data":{"Success":false}}
+{"ts":"2026-12-24T23:23:26.2781653+00:00","run":"da9aa0788568","kind":"proposal","data":{"attempt":1,"RootCause":"The method name \u0027Orderby\u0027 is misspelled; it should be \u0027OrderBy\u0027 (with capital \u0027O\u0027 and \u0027r\u0027) as per LINQ query syntax."}}
+{"ts":"2026-12-24T23:23:28.1589676+00:00","run":"da9aa0788568","kind":"verify_build","data":{"attempt":1,"Success":true}}
+{"ts":"2026-12-24T23:23:28.163254+00:00","run":"da9aa0788568","kind":"run_finished","data":{"fromState":"Verifying","state":"Completed","detail":"Fixed on attempt 1: The method name \u0027Orderby\u0027 is misspelled; it should be \u0027OrderBy\u0027 (with capital \u0027O\u0027 and \u0027r\u0027) as per LINQ query syntax.","ModelCallsUsed":1}}

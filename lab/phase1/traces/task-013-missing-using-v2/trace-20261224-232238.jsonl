@@ -1,0 +1,5 @@
+{"ts":"2026-12-24T23:22:38.2085246+00:00","run":"96d9b65e557b","kind":"run_started","data":{"taskDir":"C:\\Users\\shila\\AppData\\Local\\Temp\\tmpjoyd8uj6\\task-013-missing-using-v2","policy":"policy-v1"}}
+{"ts":"2026-12-24T23:22:40.5976968+00:00","run":"96d9b65e557b","kind":"initial_build","data":{"Success":false}}
+{"ts":"2026-12-24T23:22:44.0072476+00:00","run":"96d9b65e557b","kind":"proposal","data":{"attempt":1,"RootCause":"Missing using directive for System.Collections.Generic"}}
+{"ts":"2026-12-24T23:22:46.1556598+00:00","run":"96d9b65e557b","kind":"verify_build","data":{"attempt":1,"Success":true}}
+{"ts":"2026-12-24T23:22:46.1613716+00:00","run":"96d9b65e557b","kind":"run_finished","data":{"fromState":"Verifying","state":"Completed","detail":"Fixed on attempt 1: Missing using directive for System.Collections.Generic","ModelCallsUsed":1}}
