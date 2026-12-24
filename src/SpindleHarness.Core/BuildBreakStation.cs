@@ -35,12 +35,29 @@ public sealed class BuildBreakStation(IModelGateway model, Policy policy, TraceW
         trace.Event("initial_build", new { build.Success });
         if (build.Success) return Finish(RunState.Completed, "Already green; nothing to repair");
 
+        // Keep the original source: a bad patch must never become the only
+        // copy the next attempt reasons from.
+        var originalSource = await File.ReadAllTextAsync(programPath, ct);
+        string? lastPatch = null;
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            var source = await File.ReadAllTextAsync(programPath, ct);
-            var prompt = $"File Program.cs:\n```csharp\n{source}\n```\n\nBuild output:\n{Trim(build.Output, 3000)}";
-            budget.ConsumeModelCall();
-            var raw = await model.CompleteStructuredAsync(SystemPrompt, prompt, Schema, budget.MaxOutputTokensPerCall, ct);
+            var prompt = $"File Program.cs:\n```csharp\n{originalSource}\n```\n\nBuild output:\n{Trim(build.Output, 3000)}"
+                + (lastPatch is null ? "" : $"\n\nYour previous patch did not fix the build:\n```csharp\n{lastPatch}\n```");
+            string raw;
+            try
+            {
+                budget.ConsumeModelCall();
+                raw = await model.CompleteStructuredAsync(SystemPrompt, prompt, Schema, budget.MaxOutputTokensPerCall, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or BudgetExceededException)
+            {
+                // Model unreachable / budget spent is a station outcome, not a crash:
+                // trace it, close the run, tell the operator what to check.
+                trace.Event("model_call_failed", new { attempt, error = ex.Message });
+                return Finish(RunState.Failed,
+                    $"Model call failed at attempt {attempt}: {ex.Message} " +
+                    "(is Ollama running and the model pulled? e.g. `ollama serve`, `ollama pull qwen3:4b`)");
+            }
             RepairProposal proposal;
             try
             {
@@ -54,6 +71,11 @@ public sealed class BuildBreakStation(IModelGateway model, Policy policy, TraceW
                 trace.Event("proposal_parse_failed", new { attempt, error = ex.Message });
                 continue;
             }
+            if (string.IsNullOrWhiteSpace(proposal.PatchedFileContent))
+            {
+                trace.Event("proposal_parse_failed", new { attempt, error = "empty patched_file_content" });
+                continue;
+            }
             trace.Event("proposal", new { attempt, proposal.RootCause });
 
             state = RunState.WaitingForApproval;
@@ -64,6 +86,7 @@ public sealed class BuildBreakStation(IModelGateway model, Policy policy, TraceW
             if (!approval.IsValidFor(hash, policy.Version))
                 return Finish(RunState.Failed, "Approval invalid for action hash");
 
+            lastPatch = proposal.PatchedFileContent;
             await File.WriteAllTextAsync(programPath, proposal.PatchedFileContent, ct);
             state = RunState.Verifying;
             build = await Verifier.DotnetBuildAsync(projectPath, ct);
@@ -75,7 +98,7 @@ public sealed class BuildBreakStation(IModelGateway model, Policy policy, TraceW
 
         StationResult Finish(RunState s, string detail)
         {
-            trace.Event("run_finished", new { state = s.ToString(), detail, budget.ModelCallsUsed });
+            trace.Event("run_finished", new { fromState = state.ToString(), state = s.ToString(), detail, budget.ModelCallsUsed });
             return new StationResult(s, detail, budget.ModelCallsUsed);
         }
     }
