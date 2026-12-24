@@ -254,7 +254,7 @@ Training curriculum categories:
 
 ## Architecture diagram (visual)
 
-![Software Factory Harness architecture and phase flow](diagrams/architecture-flow.png)
+![SLM Agent Harness architecture and phase flow](diagrams/architecture-flow.png)
 
 PNG and JPEG versions live in `diagrams/` (`architecture-flow.png`, `architecture-flow.jpg`)
 for slides, README headers, and sharing outside GitHub. The Mermaid sources below are the
@@ -429,11 +429,12 @@ previous version. Secrets are referenced (env / credential store), never stored 
 
 - Existing: `shiladitya-ai/ai-software-factory` — the reference architecture/paper (CC BY 4.0).
 - New repo (implementation companion): harness + SLM training/eval code + this architecture
-  doc under `docs/`. Repo name locked 2026-12-23: **`software-factory-harness`**
-  (github.com/shiladitya-ai/software-factory-harness).
+  doc under `docs/`. Repo renamed 2026-12-23: **`slm-agent-harness`**
+  (github.com/shiladitya-ai/slm-agent-harness; originally `software-factory-harness` —
+  software factory is the first station/vision, SLM harness is the identity).
 - AKA / brand name locked 2026-12-23: **SpindleHarness** — the spindle is the precision
   rotating axis everything else turns around, as the harness is the axis stations, tools,
-  and models rotate around. Naming pattern: "Software Factory Harness (SpindleHarness)"
+  and models rotate around. Naming pattern: "SLM Agent Harness (SpindleHarness)"
   in README and model cards; CLI shorthand `spindle`.
 - The two repos cross-link: paper explains why, implementation proves it; published eval
   numbers in the implementation repo cite the paper's tenets.

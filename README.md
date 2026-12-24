@@ -1,6 +1,6 @@
-# Software Factory Harness (SpindleHarness)
+# SLM Agent Harness (SpindleHarness)
 
-A local-first AI software factory: an exhaustive agent harness (C#/.NET core,
+A local-first SLM agent harness — software-factory stations inside an exhaustive agent harness (C#/.NET core,
 Python ML lab, React interface) around a fine-tuned principal-expert SLM,
 running on a single consumer GPU (RTX 5060 8GB, 32GB RAM).
 
