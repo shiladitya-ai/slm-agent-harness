@@ -46,12 +46,26 @@ def vram_used_mib():
     except Exception:
         return None
 
-def stream_ollama(base_url, model, prompt, context, think=False):
+TOOL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "tool": {"type": "string", "enum": ["run_build"]},
+        "arguments": {"type": "object",
+                      "properties": {"project": {"type": "string"},
+                                     "configuration": {"type": "string"}},
+                      "required": ["project", "configuration"]},
+    },
+    "required": ["tool", "arguments"],
+}
+
+def stream_ollama(base_url, model, prompt, context, think=False, max_tokens=1024, schema=None):
     body = json.dumps({
         "model": model, "stream": True, "think": think,
         "messages": [{"role": "user", "content": prompt}],
-        "options": {"num_ctx": context, "temperature": 0.2},
+        "options": {"num_ctx": context, "temperature": 0.2, "num_predict": max_tokens},
     }).encode()
+    if schema:
+        payload = json.loads(body); payload["format"] = schema; body = json.dumps(payload).encode()
     req = urllib.request.Request(base_url.rstrip("/") + "/api/chat", data=body,
                                  headers={"Content-Type": "application/json"})
     start = time.perf_counter(); ttft = None; text = ""; eval_count = None; eval_ns = None
@@ -70,7 +84,7 @@ def stream_ollama(base_url, model, prompt, context, think=False):
     tps = (eval_count / (eval_ns / 1e9)) if eval_count and eval_ns else None
     return text, ttft, total, tps, eval_count
 
-def stream_openai(base_url, model, prompt, context, think=False):
+def stream_openai(base_url, model, prompt, context, think=False, max_tokens=1024, schema=None):
     if not think:
         prompt = prompt + " /no_think"
     body = json.dumps({
@@ -113,6 +127,7 @@ def main():
     ap.add_argument("--context", type=int, default=8192)
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out-dir", default=str(Path(__file__).parent / "results"))
+    ap.add_argument("--max-tokens", type=int, default=1024, help="output token cap per call (harness budget)")
     ap.add_argument("--think", action="store_true", help="enable model thinking (default: off, harness baseline)")
     ap.add_argument("--dry-run", action="store_true", help="print prompts and exit (no server needed)")
     args = ap.parse_args()
@@ -126,13 +141,13 @@ def main():
     for name, prompt in PROMPTS.items():
         for run in range(1, args.runs + 1):
             before = vram_used_mib()
-            text, ttft, total, tps, tokens = stream(base_url, args.model, prompt, args.context, think=args.think)
+            text, ttft, total, tps, tokens = stream(base_url, args.model, prompt, args.context, think=args.think, max_tokens=args.max_tokens, schema=TOOL_SCHEMA if name == 'tool_json' else None)
             after = vram_used_mib()
             row = {"prompt": name, "run": run, "ttft_s": round(ttft, 3) if ttft else None,
                    "total_s": round(total, 3), "tokens_per_sec": round(tps, 2) if tps else None,
                    "output_tokens": tokens, "vram_before_mib": before, "vram_after_mib": after,
                    "json_valid": json_valid(text) if name == "tool_json" else None,
-                   "response_chars": len(text)}
+                   "response_chars": len(text), "response_sample": text[:400]}
             results.append(row)
             print(row)
     def med(key, prompt=None):
