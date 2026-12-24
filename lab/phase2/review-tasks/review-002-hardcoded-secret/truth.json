@@ -1,0 +1,11 @@
+{
+  "task": "review-002-hardcoded-secret",
+  "category": "security",
+  "min_severity": "critical",
+  "keywords": [
+    "secret",
+    "password",
+    "hardcod",
+    "credential"
+  ]
+}

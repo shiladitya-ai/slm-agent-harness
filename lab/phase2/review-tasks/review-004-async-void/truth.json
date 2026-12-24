@@ -1,0 +1,10 @@
+{
+  "task": "review-004-async-void",
+  "category": "correctness",
+  "min_severity": "high",
+  "keywords": [
+    "async void",
+    "exception",
+    "unobserved"
+  ]
+}

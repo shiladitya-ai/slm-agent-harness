@@ -1,0 +1,11 @@
+{
+  "task": "review-007-string-concat-loop",
+  "category": "performance",
+  "min_severity": "medium",
+  "keywords": [
+    "stringbuilder",
+    "concat",
+    "allocation",
+    "o(n"
+  ]
+}

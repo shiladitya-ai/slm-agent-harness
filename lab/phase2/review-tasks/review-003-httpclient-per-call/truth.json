@@ -1,0 +1,11 @@
+{
+  "task": "review-003-httpclient-per-call",
+  "category": "reliability",
+  "min_severity": "high",
+  "keywords": [
+    "httpclient",
+    "socket",
+    "dispose",
+    "static"
+  ]
+}

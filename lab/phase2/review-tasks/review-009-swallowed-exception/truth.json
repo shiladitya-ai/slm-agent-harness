@@ -1,0 +1,11 @@
+{
+  "task": "review-009-swallowed-exception",
+  "category": "reliability",
+  "min_severity": "medium",
+  "keywords": [
+    "swallow",
+    "empty catch",
+    "log",
+    "exception"
+  ]
+}

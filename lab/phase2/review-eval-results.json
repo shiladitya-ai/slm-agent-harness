@@ -1,0 +1,57 @@
+{
+  "model": "qwen3:4b",
+  "passed": 5,
+  "total": 10,
+  "results": [
+    {
+      "task": "review-001-sql-injection",
+      "passed": true,
+      "findings": 1
+    },
+    {
+      "task": "review-002-hardcoded-secret",
+      "passed": true,
+      "findings": 1
+    },
+    {
+      "task": "review-003-httpclient-per-call",
+      "passed": false,
+      "findings": 0
+    },
+    {
+      "task": "review-004-async-void",
+      "passed": true,
+      "findings": 1
+    },
+    {
+      "task": "review-005-race-condition",
+      "passed": false,
+      "findings": 1
+    },
+    {
+      "task": "review-006-sync-over-async",
+      "passed": false,
+      "findings": 0
+    },
+    {
+      "task": "review-007-string-concat-loop",
+      "passed": true,
+      "findings": 1
+    },
+    {
+      "task": "review-008-n-plus-one",
+      "passed": true,
+      "findings": 2
+    },
+    {
+      "task": "review-009-swallowed-exception",
+      "passed": false,
+      "findings": 1
+    },
+    {
+      "task": "review-010-missing-dispose",
+      "passed": false,
+      "findings": 0
+    }
+  ]
+}

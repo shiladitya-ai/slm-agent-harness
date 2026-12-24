@@ -1,0 +1,10 @@
+{"task": "review-001-sql-injection", "category": "security", "min_severity": "critical", "keywords": ["sql", "injection", "parameter"]}
+{"task": "review-002-hardcoded-secret", "category": "security", "min_severity": "critical", "keywords": ["secret", "password", "hardcod", "credential"]}
+{"task": "review-003-httpclient-per-call", "category": "reliability", "min_severity": "high", "keywords": ["httpclient", "socket", "dispose", "static"]}
+{"task": "review-004-async-void", "category": "correctness", "min_severity": "high", "keywords": ["async void", "exception", "unobserved"]}
+{"task": "review-005-race-condition", "category": "concurrency", "min_severity": "high", "keywords": ["race", "thread", "lock", "atomic", "interlocked"]}
+{"task": "review-006-sync-over-async", "category": "concurrency", "min_severity": "high", "keywords": ["deadlock", ".result", "sync-over-async", "await"]}
+{"task": "review-007-string-concat-loop", "category": "performance", "min_severity": "medium", "keywords": ["stringbuilder", "concat", "allocation", "o(n"]}
+{"task": "review-008-n-plus-one", "category": "performance", "min_severity": "high", "keywords": ["n+1", "query", "loop", "batch", "round"]}
+{"task": "review-009-swallowed-exception", "category": "reliability", "min_severity": "medium", "keywords": ["swallow", "empty catch", "log", "exception"]}
+{"task": "review-010-missing-dispose", "category": "reliability", "min_severity": "medium", "keywords": ["dispose", "using", "stream", "leak"]}

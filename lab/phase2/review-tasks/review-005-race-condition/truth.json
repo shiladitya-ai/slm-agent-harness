@@ -1,0 +1,12 @@
+{
+  "task": "review-005-race-condition",
+  "category": "concurrency",
+  "min_severity": "high",
+  "keywords": [
+    "race",
+    "thread",
+    "lock",
+    "atomic",
+    "interlocked"
+  ]
+}

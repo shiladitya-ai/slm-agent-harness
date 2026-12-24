@@ -1,0 +1,10 @@
+{
+  "task": "review-001-sql-injection",
+  "category": "security",
+  "min_severity": "critical",
+  "keywords": [
+    "sql",
+    "injection",
+    "parameter"
+  ]
+}

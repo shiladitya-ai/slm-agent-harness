@@ -1,0 +1,12 @@
+{
+  "task": "review-008-n-plus-one",
+  "category": "performance",
+  "min_severity": "high",
+  "keywords": [
+    "n+1",
+    "query",
+    "loop",
+    "batch",
+    "round"
+  ]
+}

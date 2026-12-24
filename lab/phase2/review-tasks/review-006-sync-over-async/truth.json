@@ -1,0 +1,11 @@
+{
+  "task": "review-006-sync-over-async",
+  "category": "concurrency",
+  "min_severity": "high",
+  "keywords": [
+    "deadlock",
+    ".result",
+    "sync-over-async",
+    "await"
+  ]
+}

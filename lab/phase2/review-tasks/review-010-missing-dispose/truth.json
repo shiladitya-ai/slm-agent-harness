@@ -1,0 +1,11 @@
+{
+  "task": "review-010-missing-dispose",
+  "category": "reliability",
+  "min_severity": "medium",
+  "keywords": [
+    "dispose",
+    "using",
+    "stream",
+    "leak"
+  ]
+}
