@@ -9,6 +9,7 @@ Raw JSON in `lab/phase0/results/`.
 | 8K context, thinking ON (default) | 27.5s | 76.5 | 3798 MiB | 3/3 |
 | 8K context, thinking OFF | 2.18s | 76.2 | 3798 MiB | 0/3 |
 | 16K context, thinking OFF | 2.15s | 79.2 | 4966 MiB | 0/3 |
+| 16K, thinking OFF + schema + 1024 cap | 2.09s | 89.0 | 4966 MiB | **3/3** |
 
 ## Findings
 
@@ -33,6 +34,17 @@ Raw JSON in `lab/phase0/results/`.
 - [x] Base model runs at 8K and 16K without OOM (peak 4966 MiB of 8151)
 - [x] TTFT / tok/s / peak VRAM recorded at both context sizes
 - [x] Tool-JSON validity measured (3/3 think, 0/3 no-think unconstrained)
-- [ ] Re-measure tool JSON with schema constraint + token cap
-- [ ] 50 golden tasks generated and spot-checked
+- [x] Re-measure tool JSON with schema constraint + token cap: 3/3, 38 tokens, ~2.5s per call (vs 43–52s thinking-on, invalid no-think)
+- [x] 50 golden tasks generated and committed (spot-check build-break/fix in Phase 1)
 - [ ] Serving default decided (Ollama vs llama.cpp/LM Studio comparison)
+
+## Phase 0 gate verdict (2026-12-24)
+
+Passed for Phase 1 entry. Defaults locked on evidence: 16K context,
+thinking off for tool/repair stations (on only where reasoning pays),
+schema-constrained structured output, per-station token caps.
+Remaining optional: LM Studio / Qwen3.5-9B serving comparison.
+Note: even no-think, free-text answers leak internal monologue style
+("Okay, the user wants...") and hit the token cap — Phase 1 prompt packs
+must enforce answer-only structure, ideally schema-shaped outputs
+for repair and review stations too.
