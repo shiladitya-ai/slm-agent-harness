@@ -22,7 +22,7 @@ def main():
         proc = subprocess.run(["dotnet", str(dll), "review", str(task / "Snippet.cs"), "--json", "--model", args.model],
                               capture_output=True, text=True, timeout=300)
         try:
-            findings = json.loads(proc.stdout).get("findings", [])
+            findings = [{k.lower(): v for k, v in f.items()} for f in json.loads(proc.stdout).get("findings", [])]
         except Exception:
             findings = []
         def hit(f):

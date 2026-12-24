@@ -23,7 +23,7 @@ if (argsList[0] == "review")
     if (argsList.Contains("--json"))
     {
         Console.WriteLine(JsonSerializer.Serialize(new { state = result.FinalState.ToString(), findings = result.Findings },
-            new JsonSerializerOptions { WriteIndented = true }));
+            new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
     }
     else
     {
