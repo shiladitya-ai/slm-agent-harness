@@ -4,7 +4,7 @@ using SpindleHarness.Core;
 // spindle repair <task-dir> [--yes] [--model qwen3:4b]
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 var argsList = args.ToList();
-if (argsList.Count < 2 || argsList[0] is not ("repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent"))
+if (argsList.Count < 2 || argsList[0] is not ("repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -12,6 +12,9 @@ if (argsList.Count < 2 || argsList[0] is not ("repair" or "review" or "mcp-serve
     Console.WriteLine("       spindle mcp-list <server-command...>");
     Console.WriteLine("       spindle mcp-call <tool> <json-args> <server-command...>");
     Console.WriteLine("       spindle agent <workspace-root> \"<task>\" [--model <name>]");
+    Console.WriteLine("       spindle ui <workspace-root> [port]");
+    Console.WriteLine("       spindle rag-index <workspace-root>");
+    Console.WriteLine("       spindle rag-query <workspace-root> \"<query>\"");
     return 2;
 }
 var modelIdx = argsList.IndexOf("--model");
@@ -38,6 +41,38 @@ if (argsList[0] is "mcp-list" or "mcp-call")
     return 0;
 }
 var gateway = new OllamaGateway(model: modelName);
+if (argsList[0] is "rag-index" or "rag-query")
+{
+    var workspace = Path.GetFullPath(argsList[1]);
+    var store = new MemoryStore(Path.Combine(workspace, ".spindle", "memory-index.json"));
+    if (argsList[0] == "rag-index")
+    {
+        var n = await store.IndexDirectoryAsync(workspace, CancellationToken.None);
+        Console.WriteLine($"Indexed {n} chunks from *.md under {workspace}");
+    }
+    else
+    {
+        var query = string.Join(" ", argsList.Skip(2));
+        foreach (var hit in await store.SearchAsync(query, 5, CancellationToken.None))
+            Console.WriteLine($"[{hit.Score:F3}] {hit.Source}\n{hit.Text[..Math.Min(300, hit.Text.Length)]}\n---");
+    }
+    return 0;
+}
+if (argsList[0] == "ui")
+{
+    var workspace = Path.GetFullPath(argsList[1]);
+    var port = argsList.Count > 2 && int.TryParse(argsList[2], out var p) ? p : 5080;
+    await UiServer.RunAsync(workspace, port, async task =>
+    {
+        var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        using var mcp = new McpClient("dotnet", $"\"{selfDll}\" mcp-server \"{workspace}\"");
+        var tracePath = Path.Combine(workspace, ".spindle", $"agent-trace-{DateTime.UtcNow:yyyyMMdd-HHmmss}.jsonl");
+        var loop = new AgentLoop(gateway, mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
+        var r = await loop.RunAsync(task, CancellationToken.None);
+        return $"[{r.FinalState}] steps={r.Steps}\n{r.Answer}";
+    }, CancellationToken.None);
+    return 0;
+}
 if (argsList[0] == "agent")
 {
     var workspace = Path.GetFullPath(argsList[1]);
