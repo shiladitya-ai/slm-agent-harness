@@ -28,16 +28,27 @@ public static class UiServer
             var ctx = await listener.GetContextAsync();
             _ = Task.Run(async () =>
             {
-                try { await HandleAsync(ctx, workspace, handlers, ct); }
+                try { await HandleAsync(ctx, workspace, port, handlers, ct); }
                 catch (Exception ex) { try { await WriteAsync(ctx, 500, "application/json",
                     JsonSerializer.Serialize(new { error = ex.Message })); } catch { } }
             }, ct);
         }
     }
 
-    private static async Task HandleAsync(HttpListenerContext ctx, string workspace, Handlers h, CancellationToken ct)
+    private static async Task HandleAsync(HttpListenerContext ctx, string workspace, int port, Handlers h, CancellationToken ct)
     {
         var path = ctx.Request.Url!.AbsolutePath;
+        if (ctx.Request.HttpMethod == "POST")
+        {
+            var origin = ctx.Request.Headers["Origin"];
+            var originOk = origin is null || origin == $"http://localhost:{port}" || origin == $"http://127.0.0.1:{port}";
+            var typeOk = (ctx.Request.ContentType ?? "").StartsWith("application/json");
+            if (!originOk || !typeOk)
+            {
+                await WriteAsync(ctx, 403, "application/json", "{\"error\":\"forbidden origin or content type\"}");
+                return;
+            }
+        }
         switch (path)
         {
             case "/api/status":
@@ -89,7 +100,7 @@ public static class UiServer
 
     private static async Task<string> TerminalAsync(string command, string workspace, Handlers h, CancellationToken ct)
     {
-        var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        var selfDll = System.Reflection.Assembly.GetEntryAssembly()!.Location;
         return command switch
         {
             "status" => $"repair 45/50 · review 5/10 · tool JSON 3/3\ntraces: {string.Join(", ", TraceNames(workspace).Take(5))}",

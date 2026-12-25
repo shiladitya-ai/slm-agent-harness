@@ -75,13 +75,14 @@ a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var
 </main>
 <script>
 const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$(b.dataset.v).classList.add('active');});
 async function loadStatus(){const s=await(await fetch('/api/status')).json();
  $('b-repair').textContent=s.baselines.repair;$('b-review').textContent=s.baselines.review;$('b-tool').textContent=s.baselines.toolJson;
  $('dash-traces').innerHTML=s.traces.slice(0,5).join('<br>')||'none yet';
- $('trace-rows').innerHTML=s.traces.map(t=>`<tr><td style="font-family:var(--mono);font-size:13px">${t}</td><td><a onclick="showTrace('${t}')">inspect</a></td></tr>`).join('');
+ $('trace-rows').innerHTML=s.traces.map(t=>`<tr><td style="font-family:var(--mono);font-size:13px">${esc(t)}</td><td><a onclick="showTrace('${t}')">inspect</a></td></tr>`).join('');
  $('station-grid').innerHTML=s.stations.map(x=>`<div class="card"><h3>Station</h3><div style="font-size:17px;font-weight:600">${x.name}</div><p class="hint">${x.detail}</p><span class="pill">${x.state}</span></div>`).join('');}
 async function runTask(){const b=$('run');b.disabled=true;$('task-out').textContent='running… model is choosing tools';
  try{const r=await(await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -96,6 +97,6 @@ async function showTrace(name){const r=await(await fetch('/api/trace?name='+enco
 async function rag(){$('rag-out').textContent='searching…';
  const r=await(await fetch('/api/rag',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({query:$('q').value})})).json();
- $('rag-out').innerHTML=r.hits?r.hits.map(h=>`<div class="card" style="margin-bottom:10px"><span class="score">${h.score.toFixed(3)}</span> <b>${h.source}</b><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px">${h.text.slice(0,400)}</pre></div>`).join(''):'error: '+r.error;}
+ $('rag-out').innerHTML=r.hits?r.hits.map(h=>`<div class="card" style="margin-bottom:10px"><span class="score">${h.score.toFixed(3)}</span> <b>${esc(h.source)}</b><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px">${esc(h.text.slice(0,400))}</pre></div>`).join(''):'error: '+r.error;}
 loadStatus();
 </script></body></html>
