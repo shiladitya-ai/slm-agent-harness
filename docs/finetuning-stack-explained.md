@@ -18,3 +18,17 @@ Bottom to top (hardware -> runtime -> framework -> technique -> optimizer):
 Flywheel: harness traces + curriculum -> dataset -> QLoRA adapter ->
 merge -> GGUF -> publish (HF + Ollama) -> harness defaults to tuned SLM ->
 better traces.
+
+## Glossary
+
+- **GGUF** — **GPT-Generated Unified Format**. Single-file model format from
+  the llama.cpp project (successor to GGML). Packs quantized weights +
+  tokenizer + chat template + metadata into one `.gguf` file that
+  llama.cpp, Ollama, and LM Studio load directly, memory-mapped, with
+  partial GPU offload. Quantization levels (Q4_K_M, Q8_0) trade size for
+  fidelity: Q4_K_M ~0.55 bytes/param (4B model ~2.5GB), Q8_0 ~1 byte/param.
+  Training produces safetensors; publishing for local inference means
+  converting to GGUF.
+- **safetensors** — Hugging Face weight format; training/checkpoint side.
+- **NF4** — 4-bit NormalFloat quantization used by QLoRA for the frozen base.
+- **Adapter** — the small LoRA matrices training actually updates.
