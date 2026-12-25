@@ -12,7 +12,8 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
     private const string SystemPrompt =
         "You are an agent in a harness with MCP tools. Reply ONLY with the JSON object matching the schema. " +
         "action=tool_call: set tool and arguments to use a tool. action=final: set answer when the task is done. " +
-        "Use tools to gather evidence before answering; do not guess file contents.";
+        "Use tools to gather evidence before answering; do not guess file contents. " +
+        "Never repeat a tool call you already made. As soon as the observations answer the task, choose action=final.";
 
     private static readonly JsonElement Schema = JsonDocument.Parse("""
         {"type":"object","properties":{
@@ -28,6 +29,7 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
         trace.Event("agent_started", new { task });
         await mcp.InitializeAsync(ct);
         var tools = await mcp.RequestAsync("tools/list", null, ct);
+        var seenCalls = new HashSet<string>();
         var history = $"Task: {task}\n\nAvailable MCP tools:\n{tools.GetRawText()}";
         for (var step = 1; step <= 8; step++)
         {
@@ -53,11 +55,22 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
             var tool = doc.RootElement.GetProperty("tool").GetString() ?? "";
             var arguments = doc.RootElement.TryGetProperty("arguments", out var args) ? args.Clone() : default;
             trace.Event("tool_call", new { step, tool, arguments = arguments.GetRawText() });
-            var result = await mcp.RequestAsync("tools/call", new { name = tool, arguments }, ct);
-            var observation = result.GetRawText();
+            string observation;
+            if (!seenCalls.Add(tool + arguments.GetRawText()))
+            {
+                // Loop guard: identical repeat gets a nudge, not another execution.
+                observation = "ERROR: you already made this exact call; its result is above. " +
+                              "Choose a different tool/arguments, or action=final if you can answer.";
+                trace.Event("loop_guard", new { step, tool });
+            }
+            else
+            {
+                var result = await mcp.RequestAsync("tools/call", new { name = tool, arguments }, ct);
+                observation = result.GetRawText();
+            }
             if (observation.Length > 4000) observation = observation[..4000];
             trace.Event("tool_result", new { step, tool, observation });
-            history += $"\n\nStep {step}: called {tool}({arguments.GetRawText()})\nObservation: {observation}";
+            history += $"\n\nStep {step} of 8: called {tool}({arguments.GetRawText()})\nObservation: {observation}\n({8 - step} steps left; answer with action=final as soon as evidence suffices.)";
         }
         trace.Event("agent_failed", new { error = "step budget exhausted" });
         return new AgentResult(RunState.Failed, "Step budget exhausted without a final answer.", 8);
