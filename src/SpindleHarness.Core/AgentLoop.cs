@@ -24,12 +24,20 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
          "required":["action"]}
         """).RootElement.Clone();
 
+    private static readonly JsonElement FinalOnlySchema = JsonDocument.Parse("""
+        {"type":"object","properties":{
+          "action":{"type":"string","enum":["final"]},
+          "answer":{"type":"string"}},
+         "required":["action","answer"]}
+        """).RootElement.Clone();
+
     public async Task<AgentResult> RunAsync(string task, CancellationToken ct)
     {
         trace.Event("agent_started", new { task });
         await mcp.InitializeAsync(ct);
         var tools = await mcp.RequestAsync("tools/list", null, ct);
         var seenCalls = new HashSet<string>();
+        var loopGuards = 0;
         var history = $"Task: {task}\n\nAvailable MCP tools:\n{tools.GetRawText()}";
         for (var step = 1; step <= 8; step++)
         {
@@ -37,7 +45,10 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
             try
             {
                 budget.ConsumeModelCall();
-                raw = await model.CompleteStructuredAsync(SystemPrompt, history, Schema, 1024, ct);
+                var forceFinal = step == 8 || loopGuards >= 2;
+                raw = await model.CompleteStructuredAsync(SystemPrompt,
+                    forceFinal ? history + "\n\nYou must answer now with action=final using the evidence above." : history,
+                    forceFinal ? FinalOnlySchema : Schema, 1024, ct);
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or BudgetExceededException)
             {
@@ -61,7 +72,8 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
                 // Loop guard: identical repeat gets a nudge, not another execution.
                 observation = "ERROR: you already made this exact call; its result is above. " +
                               "Choose a different tool/arguments, or action=final if you can answer.";
-                trace.Event("loop_guard", new { step, tool });
+                loopGuards++;
+                trace.Event("loop_guard", new { step, tool, loopGuards });
             }
             else
             {
