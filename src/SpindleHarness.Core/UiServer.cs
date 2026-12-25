@@ -1,16 +1,23 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 
 namespace SpindleHarness.Core;
 
-/// Thin interface v0: HttpListener, embedded single-page dashboard.
-/// Shows baselines/stations/traces and runs agent tasks via /api/agent.
-/// The TypeScript/React control plane replaces this page later; the API
-/// shape is the contract.
+/// Interface v1: market-standard dashboard (sidebar, Dashboard / Tasks /
+/// Terminal / Results / Memory / Stations views) served by the harness.
+/// Page lives in ui/index.html (editable, hot-reloaded per request);
+/// APIs are the contract the React control plane will consume later.
+/// Terminal is a whitelist of harness commands, never arbitrary shell.
 public static class UiServer
 {
-    public static async Task RunAsync(string workspace, int port, Func<string, Task<string>> runAgent, CancellationToken ct)
+    public sealed record Handlers(
+        Func<string, Task<string>> RunAgent,
+        Func<string, Task<object>> RagSearch,
+        Func<Task<int>> RagIndex);
+
+    public static async Task RunAsync(string workspace, int port, Handlers handlers, CancellationToken ct)
     {
         using var listener = new HttpListener();
         listener.Prefixes.Add($"http://localhost:{port}/");
@@ -21,39 +28,101 @@ public static class UiServer
             var ctx = await listener.GetContextAsync();
             _ = Task.Run(async () =>
             {
-                try { await HandleAsync(ctx, workspace, runAgent, ct); }
-                catch (Exception ex) { try { await WriteAsync(ctx, 500, "text/plain", ex.Message); } catch { } }
+                try { await HandleAsync(ctx, workspace, handlers, ct); }
+                catch (Exception ex) { try { await WriteAsync(ctx, 500, "application/json",
+                    JsonSerializer.Serialize(new { error = ex.Message })); } catch { } }
             }, ct);
         }
     }
 
-    private static async Task HandleAsync(HttpListenerContext ctx, string workspace,
-        Func<string, Task<string>> runAgent, CancellationToken ct)
+    private static async Task HandleAsync(HttpListenerContext ctx, string workspace, Handlers h, CancellationToken ct)
     {
         var path = ctx.Request.Url!.AbsolutePath;
-        if (path == "/api/status")
+        switch (path)
         {
-            var traces = Directory.Exists(Path.Combine(workspace, ".spindle"))
-                ? Directory.EnumerateFiles(Path.Combine(workspace, ".spindle"), "*.jsonl")
-                    .Select(Path.GetFileName).OrderByDescending(x => x).Take(20).ToArray()
-                : [];
-            await WriteAsync(ctx, 200, "application/json", JsonSerializer.Serialize(new
-            {
-                baselines = new { repair = "45/50 (90%)", review = "5/10 (50%)", toolJson = "3/3" },
-                stations = new[] { "build-break repair", "code review", "agent loop (MCP tools)" },
-                traces,
-            }));
+            case "/api/status":
+                await JsonAsync(ctx, new
+                {
+                    baselines = new { repair = "45/50", review = "5/10", toolJson = "3/3" },
+                    stations = new[]
+                    {
+                        new { name = "Build-break repair", detail = "Patch behind hash-bound approval; dotnet build verifies.", state = "45/50" },
+                        new { name = "Code review", detail = "Severity-rubric findings, schema-constrained.", state = "5/10" },
+                        new { name = "Agent loop", detail = "Model chooses MCP tools; loop guard + force-final.", state = "guarded" },
+                        new { name = "Memory / RAG", detail = "Embeddings + cosine search over docs.", state = "v0" },
+                    },
+                    traces = TraceNames(workspace),
+                });
+                break;
+            case "/api/agent" when ctx.Request.HttpMethod == "POST":
+                await JsonAsync(ctx, new { answer = await h.RunAgent(await BodyFieldAsync(ctx, "task", ct)) });
+                break;
+            case "/api/rag" when ctx.Request.HttpMethod == "POST":
+                await JsonAsync(ctx, await h.RagSearch(await BodyFieldAsync(ctx, "query", ct)));
+                break;
+            case "/api/terminal" when ctx.Request.HttpMethod == "POST":
+                await JsonAsync(ctx, new { output = await TerminalAsync(
+                    await BodyFieldAsync(ctx, "command", ct), workspace, h, ct) });
+                break;
+            case "/api/trace":
+                var name = Path.GetFileName(ctx.Request.QueryString["name"] ?? "");
+                var file = Path.Combine(workspace, ".spindle", name);
+                var lines = File.Exists(file) ? await File.ReadAllLinesAsync(file, ct) : ["trace not found"];
+                await JsonAsync(ctx, new { lines });
+                break;
+            default:
+                var pagePath = Path.Combine(workspace, "ui", "index.html");
+                await WriteAsync(ctx, 200, "text/html", File.Exists(pagePath)
+                    ? await File.ReadAllTextAsync(pagePath, ct) : "<h1>ui/index.html missing</h1>");
+                break;
         }
-        else if (path == "/api/agent" && ctx.Request.HttpMethod == "POST")
-        {
-            using var reader = new StreamReader(ctx.Request.InputStream);
-            using var doc = JsonDocument.Parse(await reader.ReadToEndAsync(ct));
-            var answer = await runAgent(doc.RootElement.GetProperty("task").GetString() ?? "");
-            await WriteAsync(ctx, 200, "application/json",
-                JsonSerializer.Serialize(new { answer }));
-        }
-        else await WriteAsync(ctx, 200, "text/html", Page);
     }
+
+    private static string[] TraceNames(string workspace)
+    {
+        var dir = Path.Combine(workspace, ".spindle");
+        return Directory.Exists(dir)
+            ? Directory.EnumerateFiles(dir, "*.jsonl").Select(f => Path.GetFileName(f)!)
+                .OrderByDescending(x => x).Take(30).ToArray()
+            : [];
+    }
+
+    private static async Task<string> TerminalAsync(string command, string workspace, Handlers h, CancellationToken ct)
+    {
+        var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        return command switch
+        {
+            "status" => $"repair 45/50 · review 5/10 · tool JSON 3/3\ntraces: {string.Join(", ", TraceNames(workspace).Take(5))}",
+            "build" => await ShellAsync("dotnet", "build src/SpindleHarness.Cli", workspace, ct),
+            "mcp-list" => await ShellAsync("dotnet", $"\"{selfDll}\" mcp-list dotnet \"{selfDll}\" mcp-server .", workspace, ct),
+            "rag-index" => $"Indexed {await h.RagIndex()} chunks.",
+            _ => $"command not allowed: {command}",
+        };
+    }
+
+    private static async Task<string> ShellAsync(string exe, string args, string cwd, CancellationToken ct)
+    {
+        using var proc = Process.Start(new ProcessStartInfo(exe, args)
+        {
+            WorkingDirectory = cwd, RedirectStandardOutput = true,
+            RedirectStandardError = true, UseShellExecute = false,
+        })!;
+        var stdout = proc.StandardOutput.ReadToEndAsync(ct);
+        var stderr = proc.StandardError.ReadToEndAsync(ct);
+        await proc.WaitForExitAsync(ct);
+        return (await stdout) + (await stderr);
+    }
+
+    private static async Task<string> BodyFieldAsync(HttpListenerContext ctx, string field, CancellationToken ct)
+    {
+        using var reader = new StreamReader(ctx.Request.InputStream);
+        using var doc = JsonDocument.Parse(await reader.ReadToEndAsync(ct));
+        return doc.RootElement.TryGetProperty(field, out var v) ? v.GetString() ?? "" : "";
+    }
+
+    private static Task JsonAsync(HttpListenerContext ctx, object value) =>
+        WriteAsync(ctx, 200, "application/json",
+            JsonSerializer.Serialize(value, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
 
     private static async Task WriteAsync(HttpListenerContext ctx, int status, string type, string body)
     {
@@ -63,29 +132,4 @@ public static class UiServer
         await ctx.Response.OutputStream.WriteAsync(bytes);
         ctx.Response.Close();
     }
-
-    private const string Page = """
-        <!doctype html><html><head><meta charset="utf-8"><title>SLM Agent Harness (SpindleHarness)</title>
-        <style>body{font-family:system-ui;margin:2rem;max-width:900px;background:#0f1115;color:#e6e6e6}
-        .card{background:#1a1e27;border-radius:12px;padding:1rem 1.25rem;margin:1rem 0}
-        input{width:75%;padding:.6rem;border-radius:8px;border:1px solid #444;background:#111;color:#eee}
-        button{padding:.6rem 1rem;border-radius:8px;border:0;background:#4f7cff;color:#fff;cursor:pointer}
-        pre{white-space:pre-wrap}</style></head><body>
-        <h1>SLM Agent Harness <small>(SpindleHarness)</small></h1>
-        <p>Agents propose, deterministic systems decide. Local qwen3:4b via Ollama.</p>
-        <div class="card"><h2>Baselines</h2><div id="status">loading…</div></div>
-        <div class="card"><h2>Run agent task (MCP tools)</h2>
-        <input id="task" value="What docs exist and what is the Phase 1 repair score?">
-        <button onclick="run()">Run</button><pre id="out"></pre></div>
-        <script>
-        fetch('/api/status').then(r=>r.json()).then(s=>{
-          document.getElementById('status').innerHTML =
-          'Repair: <b>'+s.baselines.repair+'</b> · Review: <b>'+s.baselines.review+'</b> · Tool JSON: <b>'+s.baselines.toolJson+'</b>'+
-          '<br>Stations: '+s.stations.join(', ')+'<br>Recent traces: '+(s.traces.join(', ')||'none');});
-        async function run(){const out=document.getElementById('out');out.textContent='running…';
-          const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({task:document.getElementById('task').value})});
-          out.textContent=(await r.json()).answer;}
-        </script></body></html>
-        """;
 }

@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpindleHarness — SLM Agent Harness</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--text:#e8ecf4;--muted:#8b94a7;
+--accent:#5b8cff;--green:#3fb97c;--amber:#e0a83c;--red:#e05c5c;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+aside{width:230px;background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.logo{font-weight:700;font-size:17px;padding:4px 10px 2px}.sub{color:var(--muted);font-size:12px;padding:0 10px 16px}
+nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--muted);
+padding:10px;border-radius:9px;cursor:pointer;font-size:14px}nav button:hover{background:var(--panel2);color:var(--text)}
+nav button.active{background:#1d2740;color:#fff}
+main{flex:1;padding:26px 32px;max-width:1100px}h1{font-size:22px;margin:0 0 4px}.hint{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.big{font-size:30px;font-weight:700}.ok{color:var(--green)}.warn{color:var(--amber)}
+.view{display:none}.view.active{display:block}
+input,select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:14px}
+.row{display:flex;gap:10px}.row input{flex:1}
+button.primary{background:var(--accent);color:#fff;border:0;padding:11px 20px;border-radius:10px;cursor:pointer;font-weight:600}
+button.primary:disabled{opacity:.5}
+.term{background:#05070b;border:1px solid var(--line);border-radius:12px;padding:16px;font-family:var(--mono);
+font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:#1d2740;color:#bcd0ff;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var(--mono);color:var(--green)}
+</style></head><body>
+<aside><div class="logo">SpindleHarness</div><div class="sub">SLM Agent Harness · local qwen3:4b</div>
+<nav id="nav">
+<button data-v="dashboard" class="active">▦ Dashboard</button>
+<button data-v="tasks">▶ Tasks</button>
+<button data-v="terminal">⌨ Terminal</button>
+<button data-v="results">☰ Results &amp; Traces</button>
+<button data-v="memory">◎ Memory / RAG</button>
+<button data-v="stations">⚙ Stations</button>
+</nav><div style="flex:1"></div><div class="sub">Agents propose,<br>deterministic systems decide.</div></aside>
+<main>
+<section id="dashboard" class="view active"><h1>Dashboard</h1><p class="hint">Measured baselines — the Phase 3 fine-tune must beat these.</p>
+<div class="grid">
+<div class="card"><h3>Build-break repair</h3><div class="big ok" id="b-repair">…</div><div>50 golden tasks, compiler-verified</div></div>
+<div class="card"><h3>Code review recall</h3><div class="big warn" id="b-review">…</div><div>10 seeded defects</div></div>
+<div class="card"><h3>Tool-call JSON</h3><div class="big ok" id="b-tool">…</div><div>schema-constrained</div></div>
+<div class="card"><h3>Agent loop</h3><div class="big">guarded</div><div>loop guard + schema force-final</div></div>
+</div><div class="card"><h3>Recent traces</h3><div id="dash-traces">loading…</div></div></section>
+
+<section id="tasks" class="view"><h1>Tasks</h1><p class="hint">The model chooses MCP tools; the harness executes and traces every step.</p>
+<div class="card"><div class="row"><input id="task" value="What docs exist and what is the Phase 1 repair score?">
+<button class="primary" id="run" onclick="runTask()">Run task</button></div>
+<p><span class="pill">read_file</span><span class="pill">list_dir</span><span class="pill">run_build</span>
+<span class="pill">max 8 steps</span><span class="pill">workspace-jailed</span></p>
+<div class="term" id="task-out">Result will appear here.</div></div></section>
+
+<section id="terminal" class="view"><h1>Terminal</h1><p class="hint">Whitelisted harness commands only — no arbitrary shell.</p>
+<div class="card"><div class="row"><select id="cmd" style="flex:1">
+<option value="status">status — baselines &amp; traces</option>
+<option value="build">build — dotnet build CLI</option>
+<option value="mcp-list">mcp-list — list MCP tools</option>
+<option value="rag-index">rag-index — index docs into memory</option>
+</select><button class="primary" onclick="runCmd()">Execute</button></div>
+<div class="term" id="term-out" style="margin-top:14px">$ ready</div></div></section>
+
+<section id="results" class="view"><h1>Results &amp; Traces</h1><p class="hint">Every run is replayable from its JSONL trace.</p>
+<div class="card"><table><thead><tr><th>Trace</th><th></th></tr></thead><tbody id="trace-rows"></tbody></table></div>
+<div class="term" id="trace-out" style="margin-top:14px">Select a trace to inspect.</div></section>
+
+<section id="memory" class="view"><h1>Memory / RAG</h1><p class="hint">Semantic search over indexed docs (nomic-embed-text, cosine).</p>
+<div class="card"><div class="row"><input id="q" value="what is the phase 1 repair score">
+<button class="primary" onclick="rag()">Search</button></div>
+<div id="rag-out" style="margin-top:14px">Run rag-index in Terminal first if the index is empty.</div></div></section>
+
+<section id="stations" class="view"><h1>Stations</h1><p class="hint">Small stations, narrow contracts, deterministic verifiers.</p>
+<div class="grid" id="station-grid"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+ document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$(b.dataset.v).classList.add('active');});
+async function loadStatus(){const s=await(await fetch('/api/status')).json();
+ $('b-repair').textContent=s.baselines.repair;$('b-review').textContent=s.baselines.review;$('b-tool').textContent=s.baselines.toolJson;
+ $('dash-traces').innerHTML=s.traces.slice(0,5).join('<br>')||'none yet';
+ $('trace-rows').innerHTML=s.traces.map(t=>`<tr><td style="font-family:var(--mono);font-size:13px">${t}</td><td><a onclick="showTrace('${t}')">inspect</a></td></tr>`).join('');
+ $('station-grid').innerHTML=s.stations.map(x=>`<div class="card"><h3>Station</h3><div style="font-size:17px;font-weight:600">${x.name}</div><p class="hint">${x.detail}</p><span class="pill">${x.state}</span></div>`).join('');}
+async function runTask(){const b=$('run');b.disabled=true;$('task-out').textContent='running… model is choosing tools';
+ try{const r=await(await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({task:$('task').value})})).json();$('task-out').textContent=r.answer;loadStatus();}
+ catch(e){$('task-out').textContent='error: '+e}b.disabled=false;}
+async function runCmd(){$('term-out').textContent='$ '+$('cmd').value+'\nrunning…';
+ const r=await(await fetch('/api/terminal',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:$('cmd').value})})).json();
+ $('term-out').textContent='$ '+$('cmd').value+'\n'+r.output;loadStatus();}
+async function showTrace(name){const r=await(await fetch('/api/trace?name='+encodeURIComponent(name))).json();
+ $('trace-out').textContent=r.lines.join('\n');}
+async function rag(){$('rag-out').textContent='searching…';
+ const r=await(await fetch('/api/rag',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({query:$('q').value})})).json();
+ $('rag-out').innerHTML=r.hits?r.hits.map(h=>`<div class="card" style="margin-bottom:10px"><span class="score">${h.score.toFixed(3)}</span> <b>${h.source}</b><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px">${h.text.slice(0,400)}</pre></div>`).join(''):'error: '+r.error;}
+loadStatus();
+</script></body></html>

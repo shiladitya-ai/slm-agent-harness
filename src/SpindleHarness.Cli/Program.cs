@@ -62,15 +62,24 @@ if (argsList[0] == "ui")
 {
     var workspace = Path.GetFullPath(argsList[1]);
     var port = argsList.Count > 2 && int.TryParse(argsList[2], out var p) ? p : 5080;
-    await UiServer.RunAsync(workspace, port, async task =>
-    {
-        var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
-        using var mcp = new McpClient("dotnet", $"\"{selfDll}\" mcp-server \"{workspace}\"");
-        var tracePath = Path.Combine(workspace, ".spindle", $"agent-trace-{DateTime.UtcNow:yyyyMMdd-HHmmss}.jsonl");
-        var loop = new AgentLoop(gateway, mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
-        var r = await loop.RunAsync(task, CancellationToken.None);
-        return $"[{r.FinalState}] steps={r.Steps}\n{r.Answer}";
-    }, CancellationToken.None);
+    var store = new MemoryStore(Path.Combine(workspace, ".spindle", "memory-index.json"));
+    await UiServer.RunAsync(workspace, port, new UiServer.Handlers(
+        RunAgent: async task =>
+        {
+            var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            using var mcp = new McpClient("dotnet", $"\"{selfDll}\" mcp-server \"{workspace}\"");
+            var tracePath = Path.Combine(workspace, ".spindle", $"agent-trace-{DateTime.UtcNow:yyyyMMdd-HHmmss}.jsonl");
+            var loop = new AgentLoop(gateway, mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
+            var r = await loop.RunAsync(task, CancellationToken.None);
+            return $"[{r.FinalState}] steps={r.Steps}\n{r.Answer}\nTrace: {Path.GetFileName(tracePath)}";
+        },
+        RagSearch: async query => new
+        {
+            hits = (await store.SearchAsync(query, 5, CancellationToken.None))
+                .Select(h => new { source = h.Source, text = h.Text, score = h.Score }).ToArray(),
+        },
+        RagIndex: () => store.IndexDirectoryAsync(workspace, CancellationToken.None)),
+        CancellationToken.None);
     return 0;
 }
 if (argsList[0] == "agent")
