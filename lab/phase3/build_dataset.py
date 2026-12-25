@@ -32,7 +32,7 @@ for task in sorted((ROOT / "lab/phase2/review-tasks").glob("review-*")):
     add("You are a principal engineer reviewing C# code. Report severity-ranked findings.",
         f"```csharp\n{snippet}\n```",
         json.dumps({"findings": [{"severity": truth["min_severity"],
-            "category": truth["category"], "title": truth["defect"]}]}), "review")
+            "category": truth["category"], "title": truth["task"].split("-",2)[-1].replace("-"," ")}]}), "review")
 
 # Agent traces
 for trace in sorted((ROOT / ".spindle").glob("agent-trace-*.jsonl")) if (ROOT/".spindle").exists() else []:
