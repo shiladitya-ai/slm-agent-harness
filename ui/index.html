@@ -38,6 +38,8 @@ a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var
 <button data-v="commands">⌘ Commands</button>
 <button data-v="mcp">⛓ MCP Servers</button>
 <button data-v="models">◈ Models &amp; Routing</button>
+<button data-v="capability">★ SLM Capability</button>
+<button data-v="requirements">☑ Market Requirements</button>
 </nav><div style="flex:1"></div><div class="sub">Agents propose,<br>deterministic systems decide.</div></aside>
 <main>
 <section id="dashboard" class="view active"><h1>Dashboard</h1>
@@ -122,6 +124,41 @@ Cloud keys are never stored: only the environment-variable name.</p>
 <p class="hint">Set it in PowerShell: $env:OPENAI_API_KEY = "…" before starting the UI.</p></div>
 <button class="primary" onclick="saveCfg()">Save configuration</button>
 <div class="term" id="cfg-out" style="margin-top:14px">Loading current config…</div></section>
+
+<section id="capability" class="view"><h1>SLM Capability</h1>
+<p class="hint">qwen3:4b base model on your RTX 5060 8GB — measured, not marketed. Phase 3 fine-tune must beat every bar.</p>
+<div class="grid">
+<div class="card"><h3>Speed</h3><div class="big">76–89</div>tok/s · TTFT ~2.1s · 16K ctx in 5.0GB VRAM</div>
+<div class="card"><h3>Repair</h3><div class="big ok">45/50</div>compiler-verified · blind spot: string interpolation 0/5</div>
+<div class="card"><h3>Review</h3><div class="big warn">5/10</div>security+performance yes · concurrency no</div>
+<div class="card"><h3>Tool use</h3><div class="big ok">3/3</div>schema JSON · loop needs harness guards to stop</div>
+</div>
+<div class="card"><h3>Capability by station</h3><table>
+<thead><tr><th>Station</th><th>Base SLM today</th><th>Fine-tune target</th></tr></thead><tbody>
+<tr><td>Build-break repair</td><td>90% — strong</td><td>≥95%, fix interpolation</td></tr>
+<tr><td>Code review</td><td>50% — pattern defects only</td><td>concurrency + reliability judgment</td></tr>
+<tr><td>Tool calling</td><td>valid JSON, weak exploration</td><td>path discovery, stop judgment</td></tr>
+<tr><td>Architecture/ADR</td><td>unmeasured</td><td>tradeoff + failure-mode rubric</td></tr>
+</tbody></table>
+<p class="hint" style="margin-top:12px">Verdict: strong narrow-station worker, weak autonomous judge.
+Harness determinism covers the gap today; fine-tuning closes it in Phase 3.</p></div></section>
+
+<section id="requirements" class="view"><h1>Market Requirements</h1>
+<p class="hint">What market-standard agentic harnesses / software factories require — and where SpindleHarness stands.
+Full analysis: docs/market-requirements-and-slm-capability.md</p>
+<div class="card"><table><thead><tr><th>Capability</th><th>Market standard</th><th>SpindleHarness</th></tr></thead><tbody>
+<tr><td>Agent loop + MCP tools</td><td>plan/act/observe</td><td>✅ loop, client+server, guards</td></tr>
+<tr><td>Verification gates</td><td>compile/test/scan/eval, cheapest-first</td><td>✅ build verifier · ⚠️ scan partial</td></tr>
+<tr><td>Evals</td><td>task suites, regression gate</td><td>✅ 45/50 · 5/10 · 3/3</td></tr>
+<tr><td>Approvals / policy</td><td>permission modes, audit</td><td>✅ hash-bound approval, traces</td></tr>
+<tr><td>Memory / code index</td><td>embeddings + symbols + grep</td><td>⚠️ doc RAG v0</td></tr>
+<tr><td>Sandbox</td><td>container / microVM, no secrets</td><td>⚠️ workspace jail only</td></tr>
+<tr><td>Model routing</td><td>local/cloud, cost budgets</td><td>✅ router modes + config</td></tr>
+<tr><td>Streaming / steer / stop</td><td>live progress</td><td>❌ next UI upgrade</td></tr>
+<tr><td>Multi-agent roles</td><td>planner→builder→reviewer→verifier</td><td>❌ Phase 4</td></tr>
+<tr><td>PR / CI integration</td><td>branch + PR + evidence</td><td>❌ Phase 4</td></tr>
+<tr><td>Own fine-tuned SLM</td><td>rare differentiator</td><td>🎯 Phase 3 — the moat</td></tr>
+</tbody></table></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);

@@ -141,11 +141,37 @@ public sealed class McpClient(string command, string arguments) : IDisposable
         return result;
     }
 
-    private Process Start() => Process.Start(new ProcessStartInfo(command, arguments)
+    private Process Start()
     {
-        RedirectStandardInput = true, RedirectStandardOutput = true,
-        RedirectStandardError = true, UseShellExecute = false,
-    })!;
+        // Windows: npx/uvx are .cmd shims; Process.Start needs the extension
+        // or cmd.exe. Resolve explicitly and fail with an actionable message.
+        var exe = command;
+        if (OperatingSystem.IsWindows() && !Path.HasExtension(exe))
+        {
+            foreach (var ext in new[] { ".cmd", ".exe", ".bat" })
+            {
+                var found = (Environment.GetEnvironmentVariable("PATH") ?? "")
+                    .Split(';').Select(d => Path.Combine(d.Trim(), exe + ext))
+                    .FirstOrDefault(File.Exists);
+                if (found is not null) { exe = found; break; }
+            }
+        }
+        try
+        {
+            return Process.Start(new ProcessStartInfo(exe, arguments)
+            {
+                RedirectStandardInput = true, RedirectStandardOutput = true,
+                RedirectStandardError = true, UseShellExecute = false,
+            })!;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw new InvalidOperationException(
+                $"'{command}' not found on PATH. Marketplace MCP servers need their runtime: " +
+                "npx servers need Node.js (winget install OpenJS.NodeJS.LTS), uvx servers need uv " +
+                "(winget install astral-sh.uv). The built-in spindle server needs neither.");
+        }
+    }
 
     public void Dispose()
     {
