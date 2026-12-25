@@ -44,8 +44,13 @@ public sealed class MemoryStore(string indexPath, string ollamaBase = "http://lo
     public async Task<List<MemoryHit>> SearchAsync(string query, int topK, CancellationToken ct)
     {
         if (_chunks.Count == 0)
+        {
+            if (!File.Exists(indexPath))
+                throw new InvalidOperationException(
+                    "Memory index is empty. Click 'Index docs' (or run: spindle rag-index .) first.");
             _chunks = JsonSerializer.Deserialize<List<MemoryChunk>>(
                 await File.ReadAllTextAsync(indexPath, ct)) ?? [];
+        }
         var q = await EmbedAsync(query, ct);
         return _chunks.Select(c => new MemoryHit(c.Source, c.Text, Cosine(q, c.Vector)))
             .OrderByDescending(h => h.Score).Take(topK).ToList();

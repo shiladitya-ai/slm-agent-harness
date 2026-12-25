@@ -35,9 +35,21 @@ a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var
 <button data-v="results">☰ Results &amp; Traces</button>
 <button data-v="memory">◎ Memory / RAG</button>
 <button data-v="stations">⚙ Stations</button>
+<button data-v="commands">⌘ Commands</button>
+<button data-v="mcp">⛓ MCP Servers</button>
+<button data-v="models">◈ Models &amp; Routing</button>
 </nav><div style="flex:1"></div><div class="sub">Agents propose,<br>deterministic systems decide.</div></aside>
 <main>
-<section id="dashboard" class="view active"><h1>Dashboard</h1><p class="hint">Measured baselines — the Phase 3 fine-tune must beat these.</p>
+<section id="dashboard" class="view active"><h1>Dashboard</h1>
+<div class="card"><h3>What is this?</h3><p style="margin:0;line-height:1.6">
+<b>SpindleHarness</b> is a local-first agent harness around your own SLM (<b>qwen3:4b</b> on your RTX 5060,
+fine-tuned in Phase 3 as a principal-expert). The model <b>proposes</b> — patches, findings, tool calls —
+and deterministic systems <b>decide</b>: compiler verifies repairs, schemas constrain outputs, policy and
+hash-bound approvals gate writes, every run is traced. Stations do one job each; MCP connects tools;
+the router decides local vs cloud; memory grounds answers in your docs.</p>
+<p style="margin:10px 0 0"><span class="pill">Phase 0 baseline ✓</span><span class="pill">Phase 1 repair ✓</span>
+<span class="pill">Phase 2 review+MCP+memory+UI</span><span class="pill">Phase 3 fine-tune SLM</span><span class="pill">Phase 4 factory</span></p></div>
+<p class="hint">Measured baselines — the Phase 3 fine-tune must beat these.</p>
 <div class="grid">
 <div class="card"><h3>Build-break repair</h3><div class="big ok" id="b-repair">…</div><div>50 golden tasks, compiler-verified</div></div>
 <div class="card"><h3>Code review recall</h3><div class="big warn" id="b-review">…</div><div>10 seeded defects</div></div>
@@ -68,10 +80,48 @@ a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var
 <section id="memory" class="view"><h1>Memory / RAG</h1><p class="hint">Semantic search over indexed docs (nomic-embed-text, cosine).</p>
 <div class="card"><div class="row"><input id="q" value="what is the phase 1 repair score">
 <button class="primary" onclick="rag()">Search</button></div>
-<div id="rag-out" style="margin-top:14px">Run rag-index in Terminal first if the index is empty.</div></div></section>
+<div style="margin-top:10px"><button class="primary" onclick="ragIndex()">Index docs</button></div>
+<div id="rag-out" style="margin-top:14px">First time: click Index docs, then Search.</div></div></section>
 
 <section id="stations" class="view"><h1>Stations</h1><p class="hint">Small stations, narrow contracts, deterministic verifiers.</p>
 <div class="grid" id="station-grid"></div></section>
+
+<section id="commands" class="view"><h1>Commands</h1><p class="hint">Everything the harness can do from the CLI — same engine as this UI.</p>
+<div class="card"><table><thead><tr><th>Command</th><th>What it does</th><th>When</th></tr></thead><tbody id="cmd-rows"></tbody></table></div></section>
+
+<section id="mcp" class="view"><h1>MCP Servers</h1>
+<p class="hint">MCP (Model Context Protocol) is how tools plug in. A server exposes tools over stdio JSON-RPC;
+the harness client connects, lists tools, and the model calls them. Register servers in config, test the
+connection here, and marketplace servers install via npx/uvx.</p>
+<div class="card"><h3>Test a connection</h3><div class="row">
+<input id="mcp-cmd" value="npx" style="max-width:140px"><input id="mcp-args" value="-y @modelcontextprotocol/server-filesystem .">
+<button class="primary" onclick="mcpTest()">Connect &amp; list tools</button></div>
+<div class="term" id="mcp-out" style="margin-top:14px">Tools will appear here.</div></div>
+<div class="card"><h3>Marketplace (well-known servers)</h3>
+<table><thead><tr><th>Server</th><th>What</th><th>Command</th><th></th></tr></thead><tbody id="mkt-rows"></tbody></table></div></section>
+
+<section id="models" class="view"><h1>Models &amp; Routing</h1>
+<p class="hint">SLM configuration and the local/cloud router — one control plane, saved to .spindle/config.json.
+Cloud keys are never stored: only the environment-variable name.</p>
+<div class="card"><h3>Local SLM</h3>
+<label>Model</label><input id="cfg-localModel">
+<label>Ollama URL</label><input id="cfg-ollamaUrl">
+<label>Context tokens</label><input id="cfg-contextTokens" type="number">
+<label>Embedding model</label><input id="cfg-embedModel"></div>
+<div class="card"><h3>Router</h3><label>Mode</label>
+<select id="cfg-routerMode">
+<option value="local-only">local-only — nothing leaves this machine</option>
+<option value="local-first">local-first — SLM tries, cloud escalates on failure</option>
+<option value="cloud-first">cloud-first — cloud leads, local fallback</option>
+<option value="shadow">shadow — local answers, cloud compared for eval data</option></select>
+<p class="hint">Secret-class data: keep local-only. Every escalation is traced.</p></div>
+<div class="card"><h3>Cloud model (OpenAI-compatible)</h3>
+<label>Base URL</label><input id="cfg-cloudBaseUrl">
+<label>Model</label><input id="cfg-cloudModel" placeholder="e.g. gpt-5 / your deployment">
+<label>API key environment variable</label><input id="cfg-cloudKeyEnv">
+<p class="hint">Set it in PowerShell: $env:OPENAI_API_KEY = "…" before starting the UI.</p></div>
+<button class="primary" onclick="saveCfg()">Save configuration</button>
+<div class="term" id="cfg-out" style="margin-top:14px">Loading current config…</div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -86,17 +136,101 @@ async function loadStatus(){const s=await(await fetch('/api/status')).json();
  $('station-grid').innerHTML=s.stations.map(x=>`<div class="card"><h3>Station</h3><div style="font-size:17px;font-weight:600">${x.name}</div><p class="hint">${x.detail}</p><span class="pill">${x.state}</span></div>`).join('');}
 async function runTask(){const b=$('run');b.disabled=true;$('task-out').textContent='running… model is choosing tools';
  try{const r=await(await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({task:$('task').value})})).json();$('task-out').textContent=r.answer;loadStatus();}
+ body:JSON.stringify({task:$('task').value})})).json();$('task-out').textContent=r.answer;
+async function ragIndex(){$('rag-out').textContent='indexing… (first run pulls embeddings)';
+ const r=await(await fetch('/api/terminal',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:'rag-index'})})).json();$('rag-out').textContent=r.output||r.error;}
+async function mcpTest(){$('mcp-out').textContent='connecting… (npx may download on first run)';
+ try{const r=await(await fetch('/api/mcp/test',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:$('mcp-cmd').value,args:$('mcp-args').value})})).json();
+ $('mcp-out').textContent=r.error?('error: '+r.error):JSON.stringify(JSON.parse(r.tools),null,2);}
+ catch(e){$('mcp-out').textContent='error: '+e}}
+let CFG={};
+async function loadCfg(){CFG=await(await fetch('/api/config')).json();
+ for(const k of['localModel','ollamaUrl','contextTokens','embedModel','routerMode','cloudBaseUrl','cloudModel','cloudKeyEnv'])
+  if($('cfg-'+k))$('cfg-'+k).value=CFG[k]??'';
+ $('cfg-out').textContent='Current: '+JSON.stringify(CFG,null,2);}
+async function saveCfg(){for(const k of['localModel','ollamaUrl','embedModel','routerMode','cloudBaseUrl','cloudModel','cloudKeyEnv'])
+  CFG[k]=$('cfg-'+k).value;CFG.contextTokens=parseInt($('cfg-contextTokens').value)||16384;
+ const r=await(await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify(CFG)})).json();
+ $('cfg-out').textContent='Saved. Router: '+r.routerMode+' · Local model: '+r.localModel+'\nRestart agent tasks to apply.';}
+async function loadCatalog(){
+ const c=await(await fetch('/api/commands')).json();
+ $('cmd-rows').innerHTML=c.commands.map(x=>`<tr><td style="font-family:var(--mono);font-size:12px">${esc(x.name)}</td><td>${esc(x.what)}</td><td>${esc(x.when)}</td></tr>`).join('');
+ const m=await(await fetch('/api/mcp/marketplace')).json();
+ $('mkt-rows').innerHTML=m.servers.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td>
+ <td style="font-family:var(--mono);font-size:12px">${esc(x.command+' '+x.args)}</td>
+ <td><a onclick="useMcp('${esc(x.command)}','${esc(x.args)}')">use</a></td></tr>`).join('');}
+function useMcp(cmd,args){$('mcp-cmd').value=cmd;$('mcp-args').value=args;window.scrollTo(0,0);}
+loadStatus();loadCfg();loadCatalog();
+}
  catch(e){$('task-out').textContent='error: '+e}b.disabled=false;}
 async function runCmd(){$('term-out').textContent='$ '+$('cmd').value+'\nrunning…';
  const r=await(await fetch('/api/terminal',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({command:$('cmd').value})})).json();
- $('term-out').textContent='$ '+$('cmd').value+'\n'+r.output;loadStatus();}
+ $('term-out').textContent='$ '+$('cmd').value+'\n'+r.output;
+async function ragIndex(){$('rag-out').textContent='indexing… (first run pulls embeddings)';
+ const r=await(await fetch('/api/terminal',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:'rag-index'})})).json();$('rag-out').textContent=r.output||r.error;}
+async function mcpTest(){$('mcp-out').textContent='connecting… (npx may download on first run)';
+ try{const r=await(await fetch('/api/mcp/test',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:$('mcp-cmd').value,args:$('mcp-args').value})})).json();
+ $('mcp-out').textContent=r.error?('error: '+r.error):JSON.stringify(JSON.parse(r.tools),null,2);}
+ catch(e){$('mcp-out').textContent='error: '+e}}
+let CFG={};
+async function loadCfg(){CFG=await(await fetch('/api/config')).json();
+ for(const k of['localModel','ollamaUrl','contextTokens','embedModel','routerMode','cloudBaseUrl','cloudModel','cloudKeyEnv'])
+  if($('cfg-'+k))$('cfg-'+k).value=CFG[k]??'';
+ $('cfg-out').textContent='Current: '+JSON.stringify(CFG,null,2);}
+async function saveCfg(){for(const k of['localModel','ollamaUrl','embedModel','routerMode','cloudBaseUrl','cloudModel','cloudKeyEnv'])
+  CFG[k]=$('cfg-'+k).value;CFG.contextTokens=parseInt($('cfg-contextTokens').value)||16384;
+ const r=await(await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify(CFG)})).json();
+ $('cfg-out').textContent='Saved. Router: '+r.routerMode+' · Local model: '+r.localModel+'\nRestart agent tasks to apply.';}
+async function loadCatalog(){
+ const c=await(await fetch('/api/commands')).json();
+ $('cmd-rows').innerHTML=c.commands.map(x=>`<tr><td style="font-family:var(--mono);font-size:12px">${esc(x.name)}</td><td>${esc(x.what)}</td><td>${esc(x.when)}</td></tr>`).join('');
+ const m=await(await fetch('/api/mcp/marketplace')).json();
+ $('mkt-rows').innerHTML=m.servers.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td>
+ <td style="font-family:var(--mono);font-size:12px">${esc(x.command+' '+x.args)}</td>
+ <td><a onclick="useMcp('${esc(x.command)}','${esc(x.args)}')">use</a></td></tr>`).join('');}
+function useMcp(cmd,args){$('mcp-cmd').value=cmd;$('mcp-args').value=args;window.scrollTo(0,0);}
+loadStatus();loadCfg();loadCatalog();
+}
 async function showTrace(name){const r=await(await fetch('/api/trace?name='+encodeURIComponent(name))).json();
  $('trace-out').textContent=r.lines.join('\n');}
 async function rag(){$('rag-out').textContent='searching…';
  const r=await(await fetch('/api/rag',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({query:$('q').value})})).json();
  $('rag-out').innerHTML=r.hits?r.hits.map(h=>`<div class="card" style="margin-bottom:10px"><span class="score">${h.score.toFixed(3)}</span> <b>${esc(h.source)}</b><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px">${esc(h.text.slice(0,400))}</pre></div>`).join(''):'error: '+r.error;}
-loadStatus();
+
+async function ragIndex(){$('rag-out').textContent='indexing… (first run pulls embeddings)';
+ const r=await(await fetch('/api/terminal',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:'rag-index'})})).json();$('rag-out').textContent=r.output||r.error;}
+async function mcpTest(){$('mcp-out').textContent='connecting… (npx may download on first run)';
+ try{const r=await(await fetch('/api/mcp/test',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({command:$('mcp-cmd').value,args:$('mcp-args').value})})).json();
+ $('mcp-out').textContent=r.error?('error: '+r.error):JSON.stringify(JSON.parse(r.tools),null,2);}
+ catch(e){$('mcp-out').textContent='error: '+e}}
+let CFG={};
+async function loadCfg(){CFG=await(await fetch('/api/config')).json();
+ for(const k of['localModel','ollamaUrl','contextTokens','embedModel','routerMode','cloudBaseUrl','cloudModel','cloudKeyEnv'])
+  if($('cfg-'+k))$('cfg-'+k).value=CFG[k]??'';
+ $('cfg-out').textContent='Current: '+JSON.stringify(CFG,null,2);}
+async function saveCfg(){for(const k of['localModel','ollamaUrl','embedModel','routerMode','cloudBaseUrl','cloudModel','cloudKeyEnv'])
+  CFG[k]=$('cfg-'+k).value;CFG.contextTokens=parseInt($('cfg-contextTokens').value)||16384;
+ const r=await(await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify(CFG)})).json();
+ $('cfg-out').textContent='Saved. Router: '+r.routerMode+' · Local model: '+r.localModel+'\nRestart agent tasks to apply.';}
+async function loadCatalog(){
+ const c=await(await fetch('/api/commands')).json();
+ $('cmd-rows').innerHTML=c.commands.map(x=>`<tr><td style="font-family:var(--mono);font-size:12px">${esc(x.name)}</td><td>${esc(x.what)}</td><td>${esc(x.when)}</td></tr>`).join('');
+ const m=await(await fetch('/api/mcp/marketplace')).json();
+ $('mkt-rows').innerHTML=m.servers.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td>
+ <td style="font-family:var(--mono);font-size:12px">${esc(x.command+' '+x.args)}</td>
+ <td><a onclick="useMcp('${esc(x.command)}','${esc(x.args)}')">use</a></td></tr>`).join('');}
+function useMcp(cmd,args){$('mcp-cmd').value=cmd;$('mcp-args').value=args;window.scrollTo(0,0);}
+loadStatus();loadCfg();loadCatalog();
+
 </script></body></html>

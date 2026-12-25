@@ -75,6 +75,36 @@ public static class UiServer
                 await JsonAsync(ctx, new { output = await TerminalAsync(
                     await BodyFieldAsync(ctx, "command", ct), workspace, h, ct) });
                 break;
+            case "/api/config" when ctx.Request.HttpMethod == "GET":
+                await JsonAsync(ctx, HarnessConfig.Load(workspace));
+                break;
+            case "/api/config" when ctx.Request.HttpMethod == "POST":
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                var cfg = JsonSerializer.Deserialize<HarnessConfig>(await reader.ReadToEndAsync(ct),
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new HarnessConfig();
+                cfg.Save(workspace);
+                await JsonAsync(ctx, new { saved = true, routerMode = cfg.RouterMode, localModel = cfg.LocalModel });
+                break;
+            }
+            case "/api/commands":
+                await JsonAsync(ctx, new { commands = Commands });
+                break;
+            case "/api/mcp/marketplace":
+                await JsonAsync(ctx, new { servers = Marketplace });
+                break;
+            case "/api/mcp/test" when ctx.Request.HttpMethod == "POST":
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                using var doc = JsonDocument.Parse(await reader.ReadToEndAsync(ct));
+                var cmd = doc.RootElement.GetProperty("command").GetString() ?? "";
+                var args = doc.RootElement.TryGetProperty("args", out var a) ? a.GetString() ?? "" : "";
+                using var client = new McpClient(cmd, args);
+                var init = await client.InitializeAsync(ct);
+                var tools = await client.RequestAsync("tools/list", null, ct);
+                await JsonAsync(ctx, new { server = init.GetRawText(), tools = tools.GetRawText() });
+                break;
+            }
             case "/api/trace":
                 var name = Path.GetFileName(ctx.Request.QueryString["name"] ?? "");
                 var file = Path.Combine(workspace, ".spindle", name);
@@ -88,6 +118,32 @@ public static class UiServer
                 break;
         }
     }
+
+    private static readonly object[] Commands =
+    [
+        new { name = "spindle ui .", what = "This control plane (dashboard, tasks, terminal, MCP, models, memory).", when = "Daily driver" },
+        new { name = "spindle agent . \"<task>\"", what = "Agent loop: model chooses MCP tools, harness executes with guards.", when = "Ask questions about a workspace" },
+        new { name = "spindle repair <task-dir> [--yes]", what = "Build-break repair station; patch behind hash-bound approval, compiler verifies.", when = "Fix a broken C# project" },
+        new { name = "spindle review <file.cs>", what = "Code-review station; severity-rubric findings.", when = "Review a file" },
+        new { name = "spindle mcp-server <root>", what = "Expose harness tools (read_file, list_dir, run_build) to any MCP host.", when = "Connect from IDE/other agents" },
+        new { name = "spindle mcp-list <server...>", what = "List tools of any MCP server.", when = "Verify an MCP connection" },
+        new { name = "spindle mcp-call <tool> <json> <server...>", what = "Call one MCP tool directly.", when = "Debug a tool" },
+        new { name = "spindle rag-index . / rag-query . \"<q>\"", what = "Index docs into memory; semantic search.", when = "Ground answers in your docs" },
+    ];
+
+    /// Curated well-known MCP servers (stdio). Install = the command to
+    /// register in Models/MCP config; Node (npx) or Python (uvx) required.
+    private static readonly object[] Marketplace =
+    [
+        new { name = "spindle (built-in)", what = "Harness tools: read_file, list_dir, run_build, workspace-jailed.", command = "dotnet", args = "<cli.dll> mcp-server ." },
+        new { name = "filesystem", what = "Read/write files under allowed directories (official).", command = "npx", args = "-y @modelcontextprotocol/server-filesystem ." },
+        new { name = "github", what = "Repos, issues, PRs via GitHub API (official).", command = "npx", args = "-y @modelcontextprotocol/server-github" },
+        new { name = "fetch", what = "Fetch web pages as markdown (official).", command = "uvx", args = "mcp-server-fetch" },
+        new { name = "memory", what = "Knowledge-graph persistent memory (official).", command = "npx", args = "-y @modelcontextprotocol/server-memory" },
+        new { name = "sequential-thinking", what = "Structured step-by-step reasoning (official).", command = "npx", args = "-y @modelcontextprotocol/server-sequential-thinking" },
+        new { name = "playwright", what = "Browser automation (Microsoft).", command = "npx", args = "-y @playwright/mcp" },
+        new { name = "postgres / sqlite", what = "Query databases read-only.", command = "npx", args = "-y @modelcontextprotocol/server-postgres <conn>" },
+    ];
 
     private static string[] TraceNames(string workspace)
     {

@@ -69,7 +69,7 @@ if (argsList[0] == "ui")
             var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
             using var mcp = new McpClient("dotnet", $"\"{selfDll}\" mcp-server \"{workspace}\"");
             var tracePath = Path.Combine(workspace, ".spindle", $"agent-trace-{DateTime.UtcNow:yyyyMMdd-HHmmss}.jsonl");
-            var loop = new AgentLoop(gateway, mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
+            var loop = new AgentLoop(HarnessConfig.Load(workspace).BuildGateway(), mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
             var r = await loop.RunAsync(task, CancellationToken.None);
             return $"[{r.FinalState}] steps={r.Steps}\n{r.Answer}\nTrace: {Path.GetFileName(tracePath)}";
         },
@@ -89,7 +89,7 @@ if (argsList[0] == "agent")
     var selfDll = System.Reflection.Assembly.GetExecutingAssembly().Location;
     using var mcp = new McpClient("dotnet", $"\"{selfDll}\" mcp-server \"{workspace}\"");
     var tracePath = Path.Combine(workspace, ".spindle", $"agent-trace-{DateTime.UtcNow:yyyyMMdd-HHmmss}.jsonl");
-    var loop = new AgentLoop(gateway, mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
+    var loop = new AgentLoop(HarnessConfig.Load(workspace).BuildGateway(), mcp, new TraceWriter(tracePath), new Budget { MaxModelCalls = 10 });
     var result = await loop.RunAsync(task, CancellationToken.None);
     Console.WriteLine($"[{result.FinalState}] steps={result.Steps}");
     Console.WriteLine(result.Answer);
