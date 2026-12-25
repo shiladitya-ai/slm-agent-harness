@@ -105,6 +105,34 @@ public static class UiServer
                 await JsonAsync(ctx, new { server = init.GetRawText(), tools = tools.GetRawText() });
                 break;
             }
+            case "/api/memory/status":
+            {
+                var index = Path.Combine(workspace, ".spindle", "memory-index.json");
+                var cfg = HarnessConfig.Load(workspace);
+                int chunks = 0; string[] sources = [];
+                if (File.Exists(index))
+                {
+                    using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(index, ct));
+                    chunks = doc.RootElement.GetArrayLength();
+                    sources = doc.RootElement.EnumerateArray()
+                        .Select(e => e.GetProperty("Source").GetString() ?? "")
+                        .Distinct().OrderBy(x => x).ToArray();
+                }
+                await JsonAsync(ctx, new
+                {
+                    indexed = File.Exists(index), chunks, sources,
+                    embedModel = cfg.EmbedModel, store = ".spindle/memory-index.json",
+                    episodicTraces = TraceNames(workspace).Length,
+                });
+                break;
+            }
+            case "/api/memory/clear" when ctx.Request.HttpMethod == "POST":
+            {
+                var index = Path.Combine(workspace, ".spindle", "memory-index.json");
+                if (File.Exists(index)) File.Delete(index);
+                await JsonAsync(ctx, new { cleared = true });
+                break;
+            }
             case "/api/trace":
                 var name = Path.GetFileName(ctx.Request.QueryString["name"] ?? "");
                 var file = Path.Combine(workspace, ".spindle", name);

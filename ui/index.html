@@ -33,7 +33,7 @@ a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var
 <button data-v="tasks">▶ Tasks</button>
 <button data-v="terminal">⌨ Terminal</button>
 <button data-v="results">☰ Results &amp; Traces</button>
-<button data-v="memory">◎ Memory / RAG</button>
+<button data-v="memory">◎ Memory Management</button>
 <button data-v="stations">⚙ Stations</button>
 <button data-v="commands">⌘ Commands</button>
 <button data-v="mcp">⛓ MCP Servers</button>
@@ -79,11 +79,25 @@ the router decides local vs cloud; memory grounds answers in your docs.</p>
 <div class="card"><table><thead><tr><th>Trace</th><th></th></tr></thead><tbody id="trace-rows"></tbody></table></div>
 <div class="term" id="trace-out" style="margin-top:14px">Select a trace to inspect.</div></section>
 
-<section id="memory" class="view"><h1>Memory / RAG</h1><p class="hint">Semantic search over indexed docs (nomic-embed-text, cosine).</p>
-<div class="card"><div class="row"><input id="q" value="what is the phase 1 repair score">
+<section id="memory" class="view"><h1>Memory Management</h1>
+<p class="hint">Four memory types, one place. Semantic memory grounds answers in your docs;
+episodic memory is every traced run; working memory is the current task context;
+procedural memory is stations, prompts, and policy.</p>
+<div class="grid">
+<div class="card"><h3>Semantic (RAG)</h3><div class="big" id="mem-chunks">…</div><div id="mem-state">checking index…</div></div>
+<div class="card"><h3>Episodic (traces)</h3><div class="big" id="mem-traces">…</div><div>JSONL runs in .spindle — Phase 3 training data</div></div>
+<div class="card"><h3>Working</h3><div class="big">16K</div><div>context window per task, budget-capped</div></div>
+<div class="card"><h3>Procedural</h3><div class="big">4</div><div>stations + schemas + policy in code/config</div></div>
+</div>
+<div class="card"><h3>Semantic index</h3>
+<p class="hint" id="mem-meta">Store: .spindle/memory-index.json · embeddings via Ollama · cosine search.
+Qdrant/SQLite replace the store later behind the same interface.</p>
+<div class="row"><button class="primary" onclick="ragIndex()">Index / re-index docs</button>
+<button class="primary" style="background:#8a3b3b" onclick="memClear()">Clear index</button></div>
+<div id="mem-sources" style="margin-top:12px"></div></div>
+<div class="card"><h3>Search memory</h3><div class="row"><input id="q" value="what is the phase 1 repair score">
 <button class="primary" onclick="rag()">Search</button></div>
-<div style="margin-top:10px"><button class="primary" onclick="ragIndex()">Index docs</button></div>
-<div id="rag-out" style="margin-top:14px">First time: click Index docs, then Search.</div></div></section>
+<div id="rag-out" style="margin-top:14px">Index first, then search.</div></div></section>
 
 <section id="stations" class="view"><h1>Stations</h1><p class="hint">Small stations, narrow contracts, deterministic verifiers.</p>
 <div class="grid" id="station-grid"></div></section>
@@ -200,7 +214,16 @@ async function loadCatalog(){
  <td style="font-family:var(--mono);font-size:12px">${esc(x.command+' '+x.args)}</td>
  <td><a onclick="useMcp('${esc(x.command)}','${esc(x.args)}')">use</a></td></tr>`).join('');}
 function useMcp(cmd,args){$('mcp-cmd').value=cmd;$('mcp-args').value=args;window.scrollTo(0,0);}
-loadStatus();loadCfg();loadCatalog();
+
+async function loadMemory(){const m=await(await fetch('/api/memory/status')).json();
+ $('mem-chunks').textContent=m.chunks;$('mem-traces').textContent=m.episodicTraces;
+ $('mem-state').textContent=m.indexed?('indexed · '+m.embedModel):'not indexed yet';
+ $('mem-sources').innerHTML=m.sources.length?('<b>Sources:</b><br>'+m.sources.map(esc).join('<br>')):'No sources indexed.';}
+async function memClear(){await fetch('/api/memory/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ $('rag-out').textContent='Index cleared.';loadMemory();}
+const _ragIndex=ragIndex;ragIndex=async()=>{await _ragIndex();loadMemory();};
+loadStatus();loadCfg();loadCatalog();loadMemory();
+
 }
  catch(e){$('task-out').textContent='error: '+e}b.disabled=false;}
 async function runCmd(){$('term-out').textContent='$ '+$('cmd').value+'\nrunning…';
@@ -233,7 +256,16 @@ async function loadCatalog(){
  <td style="font-family:var(--mono);font-size:12px">${esc(x.command+' '+x.args)}</td>
  <td><a onclick="useMcp('${esc(x.command)}','${esc(x.args)}')">use</a></td></tr>`).join('');}
 function useMcp(cmd,args){$('mcp-cmd').value=cmd;$('mcp-args').value=args;window.scrollTo(0,0);}
-loadStatus();loadCfg();loadCatalog();
+
+async function loadMemory(){const m=await(await fetch('/api/memory/status')).json();
+ $('mem-chunks').textContent=m.chunks;$('mem-traces').textContent=m.episodicTraces;
+ $('mem-state').textContent=m.indexed?('indexed · '+m.embedModel):'not indexed yet';
+ $('mem-sources').innerHTML=m.sources.length?('<b>Sources:</b><br>'+m.sources.map(esc).join('<br>')):'No sources indexed.';}
+async function memClear(){await fetch('/api/memory/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ $('rag-out').textContent='Index cleared.';loadMemory();}
+const _ragIndex=ragIndex;ragIndex=async()=>{await _ragIndex();loadMemory();};
+loadStatus();loadCfg();loadCatalog();loadMemory();
+
 }
 async function showTrace(name){const r=await(await fetch('/api/trace?name='+encodeURIComponent(name))).json();
  $('trace-out').textContent=r.lines.join('\n');}
@@ -268,6 +300,15 @@ async function loadCatalog(){
  <td style="font-family:var(--mono);font-size:12px">${esc(x.command+' '+x.args)}</td>
  <td><a onclick="useMcp('${esc(x.command)}','${esc(x.args)}')">use</a></td></tr>`).join('');}
 function useMcp(cmd,args){$('mcp-cmd').value=cmd;$('mcp-args').value=args;window.scrollTo(0,0);}
-loadStatus();loadCfg();loadCatalog();
+
+async function loadMemory(){const m=await(await fetch('/api/memory/status')).json();
+ $('mem-chunks').textContent=m.chunks;$('mem-traces').textContent=m.episodicTraces;
+ $('mem-state').textContent=m.indexed?('indexed · '+m.embedModel):'not indexed yet';
+ $('mem-sources').innerHTML=m.sources.length?('<b>Sources:</b><br>'+m.sources.map(esc).join('<br>')):'No sources indexed.';}
+async function memClear(){await fetch('/api/memory/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ $('rag-out').textContent='Index cleared.';loadMemory();}
+const _ragIndex=ragIndex;ragIndex=async()=>{await _ragIndex();loadMemory();};
+loadStatus();loadCfg();loadCatalog();loadMemory();
+
 
 </script></body></html>
