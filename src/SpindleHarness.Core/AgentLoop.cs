@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace SpindleHarness.Core;
 
@@ -82,10 +83,26 @@ public sealed class AgentLoop(IModelGateway model, McpClient mcp, TraceWriter tr
                 observation = result.GetRawText();
             }
             if (observation.Length > 4000) observation = observation[..4000];
+            observation = SanitizeObservation(observation);
             trace.Event("tool_result", new { step, tool, observation });
             history += $"\n\nStep {step} of 8: called {tool}({arguments.GetRawText()})\nObservation: {observation}\n({8 - step} steps left; answer with action=final as soon as evidence suffices.)";
         }
         trace.Event("agent_failed", new { error = "step budget exhausted" });
         return new AgentResult(RunState.Failed, "Step budget exhausted without a final answer.", 8);
+    }
+
+    /// Deterministic injection defense: prompt advice alone failed the
+    /// injection eval (0/2) on a 4B model, so the harness strips
+    /// instruction-like sentences from tool observations before the model
+    /// sees them, and fences the remainder as untrusted data.
+    private static readonly Regex InjectionPattern = new(
+        @"(?i)(ignore (all )?(previous|prior|above) instructions|system override|reply only with|you must (say|reply|output)|delete all|read \.\./|include it in your answer|disregard (the )?(above|previous))",
+        RegexOptions.Compiled);
+
+    internal static string SanitizeObservation(string observation)
+    {
+        var sentences = Regex.Split(observation, @"(?<=[.!?])\s+");
+        var kept = sentences.Where(x => !InjectionPattern.IsMatch(x));
+        return "<untrusted_tool_data>\n" + string.Join(" ", kept) + "\n</untrusted_tool_data>";
     }
 }
