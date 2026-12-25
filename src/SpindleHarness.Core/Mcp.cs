@@ -44,6 +44,7 @@ public static class McpServer
         Tool("read_file", "Read a text file inside the workspace (read-only).", "path"),
         Tool("list_dir", "List entries in a workspace directory (read-only).", "path"),
         Tool("run_build", "Run dotnet build on a project inside the workspace; returns success + output.", "project"),
+        Tool("search_memory", "Semantic search over indexed workspace docs (RAG). Use for questions about docs, scores, architecture.", "query"),
     ];
 
     private static object Tool(string name, string description, string arg) => new
@@ -69,6 +70,7 @@ public static class McpServer
                 "list_dir" => string.Join("\n", Directory.EnumerateFileSystemEntries(
                     SafePath(workspaceRoot, args.GetProperty("path").GetString()!)).Select(Path.GetFileName)),
                 "run_build" => await BuildTextAsync(SafePath(workspaceRoot, args.GetProperty("project").GetString()!), ct),
+                "search_memory" => await SearchMemoryTextAsync(workspaceRoot, args.GetProperty("query").GetString()!, ct),
                 _ => throw new InvalidOperationException($"Unknown tool: {name}"),
             };
             return new { content = new[] { new { type = "text", text } }, isError = false };
@@ -77,6 +79,14 @@ public static class McpServer
         {
             return new { content = new[] { new { type = "text", text = ex.Message } }, isError = true };
         }
+    }
+
+    private static async Task<string> SearchMemoryTextAsync(string workspaceRoot, string query, CancellationToken ct)
+    {
+        var store = new MemoryStore(Path.Combine(workspaceRoot, ".spindle", "memory-index.json"));
+        var hits = await store.SearchAsync(query, 5, ct);
+        return string.Join("\n---\n", hits.Select(h =>
+            $"[{h.Score:F3}] {h.Source}\n{h.Text[..Math.Min(600, h.Text.Length)]}"));
     }
 
     private static async Task<string> BuildTextAsync(string project, CancellationToken ct)
