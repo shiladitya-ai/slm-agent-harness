@@ -1,0 +1,651 @@
+{
+  "categories": [
+    "repository",
+    "cicd",
+    "work-items",
+    "model-providers",
+    "sandbox",
+    "mcp"
+  ],
+  "description": "SpindleHarness provider catalog (Phase 4a0). One provider per category per project profile; mix-and-match across categories. Secrets are referenced by environment-variable NAME only, never stored here. Status 'available' means usable today with zero cloud; 'planned' means adapter not built yet (design: docs/ui-end-to-end-design.md section 4).",
+  "providers": [
+    {
+      "auth": {
+        "envVar": null,
+        "method": "none"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": false,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "repository",
+      "dataTerms": "Nothing leaves the machine. Zero-cloud default.",
+      "displayName": "Local Git",
+      "docsUrl": null,
+      "id": "local-git",
+      "notes": "No draft PR: branch labelled spindle:draft, auto-merge disabled (design section 4.0 degradation table).",
+      "rolesAllowed": [
+        "repository"
+      ],
+      "status": "available"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_GITHUB_APP_KEY",
+        "method": "github-app"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": true,
+        "supportsCancelRun": true,
+        "supportsDraftPr": true,
+        "supportsRequiredChecks": true,
+        "supportsReviewThreads": true,
+        "supportsStatusChecks": true,
+        "supportsTestResults": true,
+        "supportsWebhooks": true,
+        "webhookSigning": "hmac"
+      },
+      "category": "repository",
+      "dataTerms": "Code and PR content hosted by GitHub; webhook deliveries HMAC SHA-256 signed.",
+      "displayName": "GitHub",
+      "docsUrl": "https://docs.github.com/en/enterprise-server@3.9/webhooks/using-webhooks/validating-webhook-deliveries",
+      "id": "github",
+      "notes": "GitHub App auth preferred over PAT (fine-grained, ~1h installation tokens). Phase 4c adapter.",
+      "rolesAllowed": [
+        "repository"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_ADO_TOKEN",
+        "method": "entra-oauth"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": true,
+        "supportsCancelRun": true,
+        "supportsDraftPr": true,
+        "supportsRequiredChecks": true,
+        "supportsReviewThreads": true,
+        "supportsStatusChecks": true,
+        "supportsTestResults": true,
+        "supportsWebhooks": true,
+        "webhookSigning": "basic"
+      },
+      "category": "repository",
+      "dataTerms": "Code hosted in Azure DevOps; service hooks are unsigned (Basic auth only), payload is a hint, re-fetch via REST.",
+      "displayName": "Azure Repos (Azure DevOps / VSO)",
+      "docsUrl": "https://learn.microsoft.com/en-us/azure/devops/repos/git/secure-repositories-pull-requests?view=azure-devops&tabs=browser",
+      "id": "azure-repos",
+      "notes": "Branch policies respected, never bypassed; PR validation via branch-policy build validation. Phase 4d adapter.",
+      "rolesAllowed": [
+        "repository"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": null,
+        "method": "none"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": true,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "cicd",
+      "dataTerms": "Runs locally in the workspace jail; nothing leaves the machine.",
+      "displayName": "Local Verifier (dotnet build/test in sandbox)",
+      "docsUrl": null,
+      "id": "local-verifier",
+      "notes": "Deterministic verifier already used by build-break repair station.",
+      "rolesAllowed": [
+        "cicd"
+      ],
+      "status": "available"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_GITHUB_APP_KEY",
+        "method": "github-app"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": true,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": true,
+        "supportsTestResults": true,
+        "supportsWebhooks": true,
+        "webhookSigning": "hmac"
+      },
+      "category": "cicd",
+      "dataTerms": "Build logs and artifacts hosted by GitHub.",
+      "displayName": "GitHub Actions",
+      "docsUrl": "https://docs.github.com/en/enterprise-server@3.17/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks",
+      "id": "github-actions",
+      "notes": "workflow_dispatch checks do not satisfy PR required status checks; generated validation workflow triggers on pull_request.",
+      "rolesAllowed": [
+        "cicd"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_ADO_TOKEN",
+        "method": "entra-oauth"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": true,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": true,
+        "supportsTestResults": true,
+        "supportsWebhooks": true,
+        "webhookSigning": "basic"
+      },
+      "category": "cicd",
+      "dataTerms": "Build logs and artifacts hosted in Azure DevOps; service hooks unsigned, poll-first.",
+      "displayName": "Azure Pipelines (Azure DevOps / VSO)",
+      "docsUrl": "https://learn.microsoft.com/ar-sa/azure/devops/pipelines/customize-pipeline?view=azure-devops",
+      "id": "azure-pipelines",
+      "notes": "YAML pipelines; PR validation via branch policy for Azure Repos, not YAML pr: trigger.",
+      "rolesAllowed": [
+        "cicd"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_JENKINS_TOKEN",
+        "method": "api-token"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": true,
+        "supportsWebhooks": true,
+        "webhookSigning": "token"
+      },
+      "category": "cicd",
+      "dataTerms": "Self-hosted controller; data stays on operator infrastructure. No native PR/status checks: harness posts result to the repository provider.",
+      "displayName": "Jenkins (self-hosted)",
+      "docsUrl": "https://plugins.jenkins.io/generic-webhook-trigger/",
+      "id": "jenkins",
+      "notes": "Trigger returns queue item, poll queue -> build -> result. Never run untrusted PR Jenkinsfile outside sandbox + human approval. Phase 4e adapter.",
+      "rolesAllowed": [
+        "cicd"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": null,
+        "method": "none"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": false,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "work-items",
+      "dataTerms": "Durable ticket work-orders stored locally; nothing leaves the machine.",
+      "displayName": "Local Tickets",
+      "docsUrl": null,
+      "id": "local-tickets",
+      "notes": "Zero-cloud default intake.",
+      "rolesAllowed": [
+        "work-items"
+      ],
+      "status": "available"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_ADO_TOKEN",
+        "method": "entra-oauth"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": false,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": true,
+        "webhookSigning": "basic"
+      },
+      "category": "work-items",
+      "dataTerms": "Work items hosted in Azure DevOps; service hooks unsigned, WIQL poll-first intake.",
+      "displayName": "Azure Boards (Azure DevOps / VSO)",
+      "docsUrl": "https://learn.microsoft.com/vi-vn/azure/devops/service-hooks/create-subscription?view=azure-devops",
+      "id": "azure-boards",
+      "notes": "State sync via JSON Patch respecting workflow transitions, never bypassRules.",
+      "rolesAllowed": [
+        "work-items"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "SPINDLE_GITHUB_APP_KEY",
+        "method": "github-app"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": false,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": true,
+        "webhookSigning": "hmac"
+      },
+      "category": "work-items",
+      "dataTerms": "Issues hosted by GitHub; webhooks HMAC signed.",
+      "displayName": "GitHub Issues",
+      "docsUrl": "https://docs.github.com/en/enterprise-server@3.9/webhooks/using-webhooks/validating-webhook-deliveries",
+      "id": "github-issues",
+      "notes": "Label-based intake queue.",
+      "rolesAllowed": [
+        "work-items"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": null,
+        "method": "none"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "Nothing leaves the machine. Secret-class data always routes here.",
+      "displayName": "Local Models (Ollama / llama.cpp)",
+      "docsUrl": null,
+      "id": "local",
+      "notes": "OpenAI-compatible local endpoint; llama.cpp in harness, Ollama for distribution.",
+      "rolesAllowed": [
+        "teacher",
+        "inference",
+        "judge",
+        "shadow",
+        "embedding"
+      ],
+      "status": "available"
+    },
+    {
+      "auth": {
+        "envVar": "OPENROUTER_API_KEY",
+        "method": "api-key"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "Aggregator: terms are per upstream provider. Provider pinning mandatory: data_collection=deny, zdr where available, enforce_distillable_text for teacher role. Unpinned default allows collecting providers.",
+      "displayName": "OpenRouter",
+      "docsUrl": "https://github.com/0-SOFT/OpenRouterDocs/blob/HEAD/docs/features/provider-routing.md",
+      "id": "openrouter",
+      "notes": "Teacher only for open-weight distillable models with deny/ZDR pinning. Teacher pipeline already uses this provider manually in Phase 3; harness adapter is planned.",
+      "rolesAllowed": [
+        "teacher",
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "TOGETHER_API_KEY",
+        "method": "api-key"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "No training on customer data without explicit opt-in; new orgs start zero-retention. Verify endpoint/version and terms at connect time.",
+      "displayName": "Together AI",
+      "docsUrl": null,
+      "id": "together",
+      "notes": "Teacher only for open-weight models whose license permits distillation.",
+      "rolesAllowed": [
+        "teacher",
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "FIREWORKS_API_KEY",
+        "method": "api-key"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "No training on prompts/inputs without opt-in; zero retention default for open models, but stateful Responses API retains unless store=false; adapter must set it.",
+      "displayName": "Fireworks AI",
+      "docsUrl": null,
+      "id": "fireworks",
+      "notes": "Teacher only for open-weight models whose license permits distillation.",
+      "rolesAllowed": [
+        "teacher",
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "AZURE_AI_FOUNDRY_KEY",
+        "method": "entra-oauth"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "Prompts/completions not used to train foundation models without permission; abuse-monitoring storage may apply. Teacher only for open-weight deployments whose license and terms allow distillation, verify per model.",
+      "displayName": "Azure AI Foundry",
+      "docsUrl": "https://learn.microsoft.com/en-us/answers/a/12997005",
+      "id": "azure-ai-foundry",
+      "notes": "Entra ID / managed identity preferred; resource key fallback by env-var name.",
+      "rolesAllowed": [
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "OPENAI_API_KEY",
+        "method": "api-key"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "Paid API data not trained on by default, but output terms restrict training competing models. Never teacher for the published SLM.",
+      "displayName": "OpenAI (direct API)",
+      "docsUrl": null,
+      "id": "openai-direct",
+      "notes": "Inference/judge/shadow only; teacher role enforced off in code.",
+      "rolesAllowed": [
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "ANTHROPIC_API_KEY",
+        "method": "api-key"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "Output terms restrict training competing models. Never teacher for the published SLM.",
+      "displayName": "Anthropic (direct API)",
+      "docsUrl": null,
+      "id": "anthropic-direct",
+      "notes": "Inference/judge/shadow only; teacher role enforced off in code.",
+      "rolesAllowed": [
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": "GOOGLE_API_KEY",
+        "method": "api-key"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "model-providers",
+      "dataTerms": "Output terms restrict training competing models. Never teacher for the published SLM.",
+      "displayName": "Google (direct API)",
+      "docsUrl": null,
+      "id": "google-direct",
+      "notes": "Inference/judge/shadow only; teacher role enforced off in code.",
+      "rolesAllowed": [
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": null,
+        "method": "none"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": true,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "sandbox",
+      "dataTerms": "Station code runs jailed to the workspace on this machine; network default-deny.",
+      "displayName": "Local Workspace Jail",
+      "docsUrl": null,
+      "id": "local-jail",
+      "notes": "Default sandbox. Execution host is not the sandbox boundary; jail and network policy still apply.",
+      "rolesAllowed": [
+        "sandbox"
+      ],
+      "status": "available"
+    },
+    {
+      "auth": {
+        "envVar": "AZURE_SANDBOX_SUBSCRIPTION",
+        "method": "entra-oauth"
+      },
+      "capabilities": {
+        "supportsArtifacts": true,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": true,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "sandbox",
+      "dataTerms": "Code and artifacts run in Azure; per-ticket cost cap, pinned image, scoped short-lived token, always teardown.",
+      "displayName": "Azure Container Apps Jobs",
+      "docsUrl": "https://learn.microsoft.com/sl-si/azure/container-apps/jobs",
+      "id": "azure-container-apps-jobs",
+      "notes": "Finite run-to-completion batch station runs. Phase 5.",
+      "rolesAllowed": [
+        "sandbox"
+      ],
+      "status": "planned"
+    },
+    {
+      "auth": {
+        "envVar": null,
+        "method": "none"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "mcp",
+      "dataTerms": "Local stdio server; read-only tools jailed to workspace root, path escapes rejected.",
+      "displayName": "Built-in MCP Server (read-only, workspace-jailed)",
+      "docsUrl": null,
+      "id": "builtin-mcp",
+      "notes": "Write tools withheld pending hash-bound approval.",
+      "rolesAllowed": [
+        "mcp-tools"
+      ],
+      "status": "available"
+    },
+    {
+      "auth": {
+        "envVar": null,
+        "method": "per-server-env-var"
+      },
+      "capabilities": {
+        "supportsArtifacts": false,
+        "supportsBranchProtectionRead": false,
+        "supportsCancelRun": true,
+        "supportsDraftPr": false,
+        "supportsRequiredChecks": false,
+        "supportsReviewThreads": false,
+        "supportsStatusChecks": false,
+        "supportsTestResults": false,
+        "supportsWebhooks": false,
+        "webhookSigning": "none"
+      },
+      "category": "mcp",
+      "dataTerms": "Per-server; each server declares data access and is allowlisted per station with risk tier.",
+      "displayName": "Marketplace MCP Servers",
+      "docsUrl": null,
+      "id": "marketplace-mcp",
+      "notes": "Requires runtime check first (Node for npx, uv for uvx); built-in no-dependency path stays the first testable option.",
+      "rolesAllowed": [
+        "mcp-tools"
+      ],
+      "status": "planned"
+    }
+  ],
+  "schemaVersion": 1
+}

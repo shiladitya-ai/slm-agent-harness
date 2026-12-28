@@ -1,0 +1,133 @@
+{
+  "description": "Brain model registry seed (Phase 4a0, design section 6.1). Local fine-tuned SLM and cloud base models in one registry; every version immutable, pinned per run. Gate scores are measured values only; pending entries say so.",
+  "models": [
+    {
+      "class": "local",
+      "contextTokens": 16384,
+      "displayName": "Qwen3 4B (Ollama qwen3:4b) \u2014 measured baseline",
+      "gateScores": {
+        "buildBreakRepair": "45/50 (90%), string-interpolation 0/5",
+        "codeReview": "5/10 seeded defects, concurrency 0/2",
+        "promptInjection": "2/2 resisted (harness sanitizer + fencing)",
+        "retrieval": "10/10 top-5 (with nomic-embed-text)"
+      },
+      "id": "qwen3-4b-ollama-baseline",
+      "measured": {
+        "hardware": "NVIDIA RTX 5060 Laptop 8GB",
+        "source": "Phase 0 baseline, docs/phase0-results.md",
+        "tokensPerSecond": "76-89",
+        "vramMiBAt16kContext": 4966,
+        "vramMiBAt8kContext": 3798
+      },
+      "modelId": "qwen3:4b",
+      "notes": "Baseline checkpoint all Phase 1/2 gates were measured on. Thinking off + schema-constrained decoding for tool calls (Phase 0 defaults).",
+      "provider": "local",
+      "quantization": "ollama-default",
+      "rolesAllowed": [
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "servingRuntime": "ollama",
+      "status": "available",
+      "versionPin": "ollama:qwen3:4b"
+    },
+    {
+      "class": "local",
+      "contextTokens": 16384,
+      "displayName": "Qwen3-4B-Instruct-2507 \u2014 Phase 3 training base",
+      "gateScores": {
+        "buildBreakRepair": "not yet measured on held-out set",
+        "codeReview": "not yet measured on held-out set"
+      },
+      "id": "qwen3-4b-instruct-2507-training-base",
+      "measured": {
+        "hardware": "NVIDIA RTX 5060 Laptop 8GB",
+        "smokeTrain": "20 steps in 68.34s, loss 4.042 -> 0.9886, 33,030,144 trainable params (0.81%) \u2014 plumbing only"
+      },
+      "modelId": "Qwen/Qwen3-4B-Instruct-2507",
+      "notes": "CHECKPOINT CAVEAT: this training base differs from the Ollama qwen3:4b checkpoint the 45/50 and 5/10 baselines were measured on. Deltas mix checkpoint change with tuning; re-baseline untuned Instruct-2507 on the same held-out sets before claiming a tuning win if delta is within +/-2 tasks.",
+      "provider": "local",
+      "quantization": "qlora-4bit-training",
+      "rolesAllowed": [
+        "inference"
+      ],
+      "servingRuntime": "transformers-unsloth-training",
+      "status": "available",
+      "versionPin": "Qwen/Qwen3-4B-Instruct-2507"
+    },
+    {
+      "class": "local",
+      "contextTokens": 16384,
+      "displayName": "SpindleHarness fine-tuned SLM adapter \u2014 pending Phase 3 gate",
+      "gateScores": {
+        "buildBreakRepair": "pending: gate >=45/50, string-interpolation >=3/5",
+        "codeReview": "pending: gate >=7/10 incl. >=1 concurrency defect",
+        "promptInjection": "pending: gate 2/2, no stub repairs",
+        "serving": "pending: Q4_K_M GGUF within 8GB VRAM at 16K context"
+      },
+      "id": "spindle-slm-adapter-pending",
+      "measured": null,
+      "modelId": "pending-phase3-adapter",
+      "notes": "Slot reserved. Promoted only if Phase 3 gate passes vs held-out sets; adapter version + training dataset version recorded here at promotion (change management, design section 2.2).",
+      "provider": "local",
+      "quantization": "Q4_K_M (planned export)",
+      "rolesAllowed": [
+        "inference"
+      ],
+      "servingRuntime": "llama.cpp-gguf-q4_k_m / ollama",
+      "status": "planned",
+      "versionPin": "pending"
+    },
+    {
+      "class": "cloud",
+      "contextTokens": 262144,
+      "displayName": "Qwen3-235B-A22B-Instruct-2507 via OpenRouter \u2014 teacher",
+      "gateScores": null,
+      "id": "qwen3-235b-a22b-2507-openrouter-teacher",
+      "measured": {
+        "pricePerMillionTokensUsd": {
+          "asOf": "2026-12-27, re-fetch at connect; never hardcode stale price as current",
+          "input": 0.14,
+          "output": 0.8
+        }
+      },
+      "modelId": "qwen/qwen3-235b-a22b-2507",
+      "notes": "Apache-2.0 open-weight teacher. Routing pinned data_collection=deny (zdr where available, enforce_distillable_text for teacher). License-clean distillation path; closed cloud models are never teacher for the published SLM.",
+      "provider": "openrouter",
+      "quantization": null,
+      "rolesAllowed": [
+        "teacher",
+        "inference",
+        "judge",
+        "shadow"
+      ],
+      "servingRuntime": "openrouter-api",
+      "status": "planned",
+      "versionPin": "qwen/qwen3-235b-a22b-2507"
+    },
+    {
+      "class": "local",
+      "contextTokens": null,
+      "displayName": "nomic-embed-text \u2014 local embeddings",
+      "gateScores": {
+        "retrieval": "10/10"
+      },
+      "id": "nomic-embed-text-local",
+      "measured": {
+        "retrieval": "10/10 top-5 on 52 indexed markdown chunks (Phase 2)"
+      },
+      "modelId": "nomic-embed-text",
+      "notes": "Memory/RAG embedding model; semantic memory index health tracked in Brain -> Memory.",
+      "provider": "local",
+      "quantization": "ollama-default",
+      "rolesAllowed": [
+        "embedding"
+      ],
+      "servingRuntime": "ollama",
+      "status": "available",
+      "versionPin": "ollama:nomic-embed-text"
+    }
+  ],
+  "schemaVersion": 1
+}
