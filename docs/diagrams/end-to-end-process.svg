@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="590" viewBox="0 0 1200 590" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="590" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">End-to-End Process — intake to learn</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Deterministic verification before approval. Amber REVIEW marks human decision points; approval is bound to the exact commit hash.</text>
+<rect x="40.0" y="120" width="173.33333333333334" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="126.66666666666667" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Intake</text>
+<text x="126.66666666666667" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Work item arrives:</text>
+<text x="126.66666666666667" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">hook or poll into a</text>
+<text x="126.66666666666667" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">durable ticket.</text>
+<rect x="229.33333333333334" y="120" width="173.33333333333334" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="316.0" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Triage</text>
+<text x="316.0" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Classify, risk-tier,</text>
+<text x="316.0" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">route to a station</text>
+<text x="316.0" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">plan.</text>
+<rect x="418.6666666666667" y="120" width="173.33333333333334" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="505.33333333333337" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Readiness</text>
+<text x="505.33333333333337" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Codebase check:</text>
+<text x="505.33333333333337" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">build,</text>
+<text x="505.33333333333337" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">tests, lint, review</text>
+<text x="505.33333333333337" y="229.5" font-size="13.5" fill="#1e293b" text-anchor="middle">evidence present?</text>
+<rect x="608.0" y="120" width="173.33333333333334" height="150" rx="12" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+<text x="694.6666666666666" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Plan / Spec</text>
+<text x="694.6666666666666" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Approach and scope</text>
+<text x="694.6666666666666" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">agreed before code</text>
+<text x="694.6666666666666" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">is written.</text>
+<rect x="797.3333333333334" y="120" width="173.33333333333334" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="884.0" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Station</text>
+<text x="884.0" y="172" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Execution</text>
+<text x="884.0" y="196" font-size="13.5" fill="#1e293b" text-anchor="middle">Agents work in a</text>
+<text x="884.0" y="214.5" font-size="13.5" fill="#1e293b" text-anchor="middle">jailed sandbox, one</text>
+<text x="884.0" y="233.0" font-size="13.5" fill="#1e293b" text-anchor="middle">station at a time.</text>
+<rect x="986.6666666666667" y="120" width="173.33333333333334" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="1073.3333333333335" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Verification</text>
+<text x="1073.3333333333335" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Deterministic checks:</text>
+<text x="1073.3333333333335" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">build, tests, policy.</text>
+<text x="1073.3333333333335" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">Facts, not opinions.</text>
+<rect x="712.1333333333333" y="240" width="61.199999999999996" height="22" rx="11" fill="#b45309"/>
+<text x="742.7333333333333" y="255" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="bold">REVIEW</text>
+<line x1="215.33333333333334" y1="195" x2="225.33333333333334" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="404.6666666666667" y1="195" x2="414.6666666666667" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="594.0" y1="195" x2="604.0" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="783.3333333333334" y1="195" x2="793.3333333333334" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="972.6666666666667" y1="195" x2="982.6666666666667" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="40.0" y="340" width="211.2" height="150" rx="12" fill="#faf5ff" stroke="#6d28d9" stroke-width="2"/>
+<text x="145.6" y="370" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Learn</text>
+<text x="145.6" y="394" font-size="13.5" fill="#1e293b" text-anchor="middle">Traces become evals</text>
+<text x="145.6" y="412.5" font-size="13.5" fill="#1e293b" text-anchor="middle">and fine-tune data.</text>
+<text x="145.6" y="431.0" font-size="13.5" fill="#1e293b" text-anchor="middle">Factory improves.</text>
+<rect x="267.2" y="340" width="211.2" height="150" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+<text x="372.79999999999995" y="370" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Merge</text>
+<text x="372.79999999999995" y="394" font-size="13.5" fill="#1e293b" text-anchor="middle">Branch policy met,</text>
+<text x="372.79999999999995" y="412.5" font-size="13.5" fill="#1e293b" text-anchor="middle">evidence pack linked</text>
+<text x="372.79999999999995" y="431.0" font-size="13.5" fill="#1e293b" text-anchor="middle">to the work item.</text>
+<rect x="494.4" y="340" width="211.2" height="150" rx="12" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+<text x="600.0" y="370" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Hash-Bound</text>
+<text x="600.0" y="392" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Approval</text>
+<text x="600.0" y="416" font-size="13.5" fill="#1e293b" text-anchor="middle">Human approves the</text>
+<text x="600.0" y="434.5" font-size="13.5" fill="#1e293b" text-anchor="middle">exact commit hash.</text>
+<text x="600.0" y="453.0" font-size="13.5" fill="#1e293b" text-anchor="middle">New commit = re-approve.</text>
+<rect x="721.5999999999999" y="340" width="211.2" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="827.1999999999999" y="370" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">CI Pipeline</text>
+<text x="827.1999999999999" y="394" font-size="13.5" fill="#1e293b" text-anchor="middle">Continuous integration:</text>
+<text x="827.1999999999999" y="412.5" font-size="13.5" fill="#1e293b" text-anchor="middle">build validation and</text>
+<text x="827.1999999999999" y="431.0" font-size="13.5" fill="#1e293b" text-anchor="middle">test results read back.</text>
+<rect x="948.8" y="340" width="211.2" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="1054.3999999999999" y="370" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Draft Pull Request</text>
+<text x="1054.3999999999999" y="394" font-size="13.5" fill="#1e293b" text-anchor="middle">Change proposed with</text>
+<text x="1054.3999999999999" y="412.5" font-size="13.5" fill="#1e293b" text-anchor="middle">evidence pack, never</text>
+<text x="1054.3999999999999" y="431.0" font-size="13.5" fill="#1e293b" text-anchor="middle">self-approved.</text>
+<rect x="636.3999999999999" y="460" width="61.199999999999996" height="22" rx="11" fill="#b45309"/>
+<text x="666.9999999999999" y="475" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="bold">REVIEW</text>
+<line x1="1073.3333333333335" y1="274" x2="1054.3999999999999" y2="336" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="946.8" y1="415" x2="936.8" y2="415" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="719.5999999999999" y1="415" x2="709.5999999999999" y2="415" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="492.4" y1="415" x2="482.4" y2="415" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="265.2" y1="415" x2="255.2" y2="415" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="40" y="545" font-size="15" fill="#64748b" text-anchor="start">Failure at any step: retry transient faults, send back with reason, or escalate to a human — never silently proceed.</text>
+</svg>

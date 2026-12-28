@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="705" viewBox="0 0 1200 705" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="705" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Integrations — mix-and-match provider adapters</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">The factory speaks normalized contracts. Pick one provider per category per project; process and UI never change.</text>
+<rect x="40" y="150" width="250" height="380" rx="12" fill="#eff6ff" stroke="#1e3a5f" stroke-width="2"/>
+<text x="165.0" y="180" font-size="20" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Factory Core</text>
+<text x="165.0" y="206" font-size="13.5" fill="#1e293b" text-anchor="middle">Stations, policy,</text>
+<text x="165.0" y="224.5" font-size="13.5" fill="#1e293b" text-anchor="middle">review gates, budget,</text>
+<text x="165.0" y="243.0" font-size="13.5" fill="#1e293b" text-anchor="middle">traces, memory.</text>
+<text x="165.0" y="261.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Never talks to a</text>
+<text x="165.0" y="280.0" font-size="13.5" fill="#1e293b" text-anchor="middle">vendor API directly.</text>
+<rect x="370" y="150" width="300" height="380" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="520.0" y="180" font-size="19" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Normalized Contracts</text>
+<text x="520.0" y="205" font-size="13.5" fill="#1e293b" text-anchor="middle">IRepositoryProvider</text>
+<text x="520.0" y="223.5" font-size="13.5" fill="#1e293b" text-anchor="middle">IPipelineProvider</text>
+<text x="520.0" y="242.0" font-size="13.5" fill="#1e293b" text-anchor="middle">IWorkItemProvider</text>
+<text x="520.0" y="260.5" font-size="13.5" fill="#1e293b" text-anchor="middle">IModelProvider</text>
+<text x="520.0" y="279.0" font-size="13.5" fill="#1e293b" text-anchor="middle">ISandboxProvider</text>
+<text x="520.0" y="297.5" font-size="13.5" fill="#1e293b" text-anchor="middle">IIntegrationHook</text>
+<text x="520.0" y="316.0" font-size="13.5" fill="#1e293b" text-anchor="middle">Capability flags +</text>
+<text x="520.0" y="334.5" font-size="13.5" fill="#1e293b" text-anchor="middle">normalized events,</text>
+<text x="520.0" y="353.0" font-size="13.5" fill="#1e293b" text-anchor="middle">dedupe, idempotency.</text>
+<rect x="760" y="120" width="400" height="74" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="960.0" y="150" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Repository</text>
+<text x="960.0" y="173" font-size="13" fill="#1e293b" text-anchor="middle">Local Git · GitHub · Azure Repos</text>
+<line x1="674" y1="340" x2="756" y2="157" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="760" y="208" width="400" height="74" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="960.0" y="238" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">CI/CD Pipelines</text>
+<text x="960.0" y="261" font-size="13" fill="#1e293b" text-anchor="middle">Local verifier · GitHub Actions · Azure Pipelines ·</text>
+<text x="960.0" y="279" font-size="13" fill="#1e293b" text-anchor="middle">Jenkins</text>
+<line x1="674" y1="340" x2="756" y2="245" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="760" y="296" width="400" height="74" rx="12" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+<text x="960.0" y="326" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Work Items</text>
+<text x="960.0" y="349" font-size="13" fill="#1e293b" text-anchor="middle">Local tickets · Azure Boards · GitHub Issues</text>
+<line x1="674" y1="340" x2="756" y2="333" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="760" y="384" width="400" height="74" rx="12" fill="#ffffff" stroke="#6d28d9" stroke-width="2"/>
+<text x="960.0" y="414" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Model Providers</text>
+<text x="960.0" y="437" font-size="13" fill="#1e293b" text-anchor="middle">Local SLM · OpenRouter · Together · Fireworks · Azure</text>
+<text x="960.0" y="455" font-size="13" fill="#1e293b" text-anchor="middle">AI Foundry</text>
+<line x1="674" y1="340" x2="756" y2="421" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="760" y="472" width="400" height="74" rx="12" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+<text x="960.0" y="502" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Sandbox</text>
+<text x="960.0" y="525" font-size="13" fill="#1e293b" text-anchor="middle">Local jail · Azure Container Apps Jobs · runner hosts</text>
+<line x1="674" y1="340" x2="756" y2="509" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="760" y="560" width="400" height="74" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="960.0" y="590" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">MCP Tools</text>
+<text x="960.0" y="613" font-size="13" fill="#1e293b" text-anchor="middle">Built-in jailed server · marketplace servers</text>
+<line x1="674" y1="340" x2="756" y2="597" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="294" y1="340" x2="366" y2="340" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="40" y="672" font-size="15" fill="#64748b" text-anchor="start">Example profile: GitHub repo + Jenkins CI + Azure Boards + OpenRouter + local sandbox. Secrets by environment-variable name only.</text>
+</svg>

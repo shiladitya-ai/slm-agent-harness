@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="540" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Initial Setup (Day 0) vs Change Management (Day 2)</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Setup is a guided wizard that disappears. Change is permanent, versioned, and eval-gated.</text>
+<rect x="40" y="120" width="540" height="300" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="310.0" y="150" font-size="20" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Day 0 — Initial Setup</text>
+<text x="310.0" y="176" font-size="15" fill="#1e293b" text-anchor="middle">1. Connect providers (repo, CI/CD,</text>
+<text x="310.0" y="196" font-size="15" fill="#1e293b" text-anchor="middle">    work items, models, sandbox)</text>
+<text x="310.0" y="216" font-size="15" fill="#1e293b" text-anchor="middle">2. Select repositories, readiness scan</text>
+<text x="310.0" y="236" font-size="15" fill="#1e293b" text-anchor="middle">3. Policy and autonomy ceilings</text>
+<text x="310.0" y="256" font-size="15" fill="#1e293b" text-anchor="middle">4. Model setup: local SLM + cloud keys</text>
+<text x="310.0" y="276" font-size="15" fill="#1e293b" text-anchor="middle">5. Enable stations, baseline evals</text>
+<text x="310.0" y="296" font-size="15" fill="#1e293b" text-anchor="middle">6. Go-live checklist, then wizard exits</text>
+<rect x="620" y="120" width="540" height="300" rx="12" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+<text x="890.0" y="150" font-size="20" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Day 2 — Change Management</text>
+<text x="890.0" y="176" font-size="15" fill="#1e293b" text-anchor="middle">Every change is config-as-code diff:</text>
+<text x="890.0" y="196" font-size="15" fill="#1e293b" text-anchor="middle">policy · station config · prompt pack ·</text>
+<text x="890.0" y="216" font-size="15" fill="#1e293b" text-anchor="middle">model version · routing · triggers</text>
+<text x="890.0" y="236" font-size="15" fill="#1e293b" text-anchor="middle">Eval before promote → approval →</text>
+<text x="890.0" y="256" font-size="15" fill="#1e293b" text-anchor="middle">shadow → canary → full rollout →</text>
+<text x="890.0" y="276" font-size="15" fill="#1e293b" text-anchor="middle">rollback as a new version</text>
+<line x1="584" y1="270" x2="616" y2="270" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="40" y="450" width="1120" height="60" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="600.0" y="478" font-size="1" fill="#1e3a5f" text-anchor="middle" font-weight="bold"></text>
+<text x="600.0" y="485" font-size="13.5" fill="#1e293b" text-anchor="middle">UI edits configuration through diffs — it never silently mutates factory behavior. Dual approval for autonomy increases.</text>
+</svg>

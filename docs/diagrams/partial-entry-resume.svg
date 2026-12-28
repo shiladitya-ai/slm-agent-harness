@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="600" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Partial Completion — enter where the work actually is</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Not from scratch: completed stations are verified, not repeated. Skips are recorded with evidence.</text>
+<rect x="40.0" y="120" width="211.2" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="145.6" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Existing Work</text>
+<text x="145.6" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Branch, pull request,</text>
+<text x="145.6" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">failed pipeline, or</text>
+<text x="145.6" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">approved spec.</text>
+<rect x="267.2" y="120" width="211.2" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="372.79999999999995" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">State Assessment</text>
+<text x="372.79999999999995" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Read-only inspection:</text>
+<text x="372.79999999999995" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">diff, CI, work-item</text>
+<text x="372.79999999999995" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">state, prior packets.</text>
+<rect x="494.4" y="120" width="211.2" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="600.0" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Entry Proposed</text>
+<text x="600.0" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Entry station + plan</text>
+<text x="600.0" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">with evidence shown,</text>
+<text x="600.0" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">not assumed.</text>
+<rect x="721.5999999999999" y="120" width="211.2" height="150" rx="12" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+<text x="827.1999999999999" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Human Confirms</text>
+<text x="827.1999999999999" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Confirm or override.</text>
+<text x="827.1999999999999" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Auto-apply only for</text>
+<text x="827.1999999999999" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">low risk, full evidence.</text>
+<rect x="948.8" y="120" width="211.2" height="150" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+<text x="1054.3999999999999" y="150" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Enter at Station</text>
+<text x="1054.3999999999999" y="174" font-size="13.5" fill="#1e293b" text-anchor="middle">Resume from durable</text>
+<text x="1054.3999999999999" y="192.5" font-size="13.5" fill="#1e293b" text-anchor="middle">checkpoint and handoff</text>
+<text x="1054.3999999999999" y="211.0" font-size="13.5" fill="#1e293b" text-anchor="middle">packet, budget intact.</text>
+<line x1="253.2" y1="195" x2="263.2" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="480.4" y1="195" x2="490.4" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="707.5999999999999" y1="195" x2="717.5999999999999" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="934.8" y1="195" x2="944.8" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="40" y="322" font-size="17" fill="#1e3a5f" text-anchor="start" font-weight="bold">Story ribbon on the work item — every station state is visible:</text>
+<rect x="40.0" y="345" width="146.28571428571428" height="92" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="113.14285714285714" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Intake</text>
+<text x="113.14285714285714" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">completed</text>
+<rect x="202.28571428571428" y="345" width="146.28571428571428" height="92" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="275.42857142857144" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Plan</text>
+<text x="275.42857142857144" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">skipped-verified</text>
+<rect x="364.57142857142856" y="345" width="146.28571428571428" height="92" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="437.71428571428567" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Build</text>
+<text x="437.71428571428567" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">completed</text>
+<rect x="526.8571428571429" y="345" width="146.28571428571428" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="600.0" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Verify</text>
+<text x="600.0" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">current</text>
+<rect x="689.1428571428571" y="345" width="146.28571428571428" height="92" rx="12" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+<text x="762.2857142857142" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Approve</text>
+<text x="762.2857142857142" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">pending</text>
+<rect x="851.4285714285713" y="345" width="146.28571428571428" height="92" rx="12" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+<text x="924.5714285714284" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Ship</text>
+<text x="924.5714285714284" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">pending</text>
+<rect x="1013.7142857142857" y="345" width="146.28571428571428" height="92" rx="12" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+<text x="1086.857142857143" y="375" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Learn</text>
+<text x="1086.857142857143" y="399" font-size="13.5" fill="#1e293b" text-anchor="middle">pending</text>
+<line x1="188.28571428571428" y1="391" x2="198.28571428571428" y2="391" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="350.57142857142856" y1="391" x2="360.57142857142856" y2="391" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="512.8571428571429" y1="391" x2="522.8571428571429" y2="391" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="675.1428571428571" y1="391" x2="685.1428571428571" y2="391" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="837.4285714285713" y1="391" x2="847.4285714285713" y2="391" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="999.7142857142856" y1="391" x2="1009.7142857142857" y2="391" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<path d="M 600.0 441 C 600.0 500, 437.71428571428567 500, 437.71428571428567 445" fill="none" stroke="#be123c" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="600" y="522" font-size="15" fill="#be123c" text-anchor="middle">Send-back: verifier or reviewer returns work; downstream approvals invalidated by hash.</text>
+<rect x="40" y="540" width="1120" height="44" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="600.0" y="568" font-size="1" fill="#1e3a5f" text-anchor="middle" font-weight="bold"></text>
+<text x="600.0" y="575" font-size="13.5" fill="#1e293b" text-anchor="middle">Skip rule: exit criteria demonstrably met on the exact hash. Security is never skipped for high or critical risk.</text>
+</svg>

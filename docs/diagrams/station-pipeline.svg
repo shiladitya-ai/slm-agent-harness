@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="560" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Software-Factory Stations — the production line</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Each station: input/output contract, deterministic verifier, review gate, measurable eval gate. Built stations show measured scores.</text>
+<rect x="40.0" y="125" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="113.14285714285714" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Triage</text>
+<text x="113.14285714285714" y="179" font-size="13.5" fill="#1e293b" text-anchor="middle">Classify and</text>
+<text x="113.14285714285714" y="197.5" font-size="13.5" fill="#1e293b" text-anchor="middle">route work</text>
+<text x="113.14285714285714" y="216.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="202.28571428571428" y="125" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="275.42857142857144" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Readiness</text>
+<text x="275.42857142857144" y="179" font-size="13.5" fill="#1e293b" text-anchor="middle">Codebase health</text>
+<text x="275.42857142857144" y="197.5" font-size="13.5" fill="#1e293b" text-anchor="middle">check</text>
+<text x="275.42857142857144" y="216.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="364.57142857142856" y="125" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="437.71428571428567" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Spec / ADR</text>
+<text x="437.71428571428567" y="179" font-size="13.5" fill="#1e293b" text-anchor="middle">Decision record</text>
+<text x="437.71428571428567" y="197.5" font-size="13.5" fill="#1e293b" text-anchor="middle">first</text>
+<text x="437.71428571428567" y="216.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="526.8571428571429" y="125" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="600.0" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Implement</text>
+<text x="600.0" y="179" font-size="13.5" fill="#1e293b" text-anchor="middle">Write the change</text>
+<text x="600.0" y="197.5" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="689.1428571428571" y="125" width="146.28571428571428" height="135" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+<text x="762.2857142857142" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Build-Break</text>
+<text x="762.2857142857142" y="177" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Repair</text>
+<text x="762.2857142857142" y="201" font-size="13.5" fill="#1e293b" text-anchor="middle">Fix broken builds</text>
+<text x="762.2857142857142" y="219.5" font-size="13.5" fill="#1e293b" text-anchor="middle">BUILT — gate</text>
+<text x="762.2857142857142" y="238.0" font-size="13.5" fill="#1e293b" text-anchor="middle">45/50</text>
+<rect x="851.4285714285713" y="125" width="146.28571428571428" height="135" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+<text x="924.5714285714284" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Code Review</text>
+<text x="924.5714285714284" y="179" font-size="13.5" fill="#1e293b" text-anchor="middle">Seeded-defect</text>
+<text x="924.5714285714284" y="197.5" font-size="13.5" fill="#1e293b" text-anchor="middle">rubric</text>
+<text x="924.5714285714284" y="216.0" font-size="13.5" fill="#1e293b" text-anchor="middle">BUILT — gate 5/10</text>
+<rect x="1013.7142857142857" y="125" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="1086.857142857143" y="155" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Test</text>
+<text x="1086.857142857143" y="177" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Generation</text>
+<text x="1086.857142857143" y="201" font-size="13.5" fill="#1e293b" text-anchor="middle">Cover the change</text>
+<text x="1086.857142857143" y="219.5" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<line x1="188.28571428571428" y1="192" x2="198.28571428571428" y2="192" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="350.57142857142856" y1="192" x2="360.57142857142856" y2="192" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="512.8571428571429" y1="192" x2="522.8571428571429" y2="192" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="675.1428571428571" y1="192" x2="685.1428571428571" y2="192" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="837.4285714285713" y1="192" x2="847.4285714285713" y2="192" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="999.7142857142856" y1="192" x2="1009.7142857142857" y2="192" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="40.0" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="113.14285714285714" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Incident /</text>
+<text x="113.14285714285714" y="372" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Postmortem</text>
+<text x="113.14285714285714" y="396" font-size="13.5" fill="#1e293b" text-anchor="middle">Learn from</text>
+<text x="113.14285714285714" y="414.5" font-size="13.5" fill="#1e293b" text-anchor="middle">failure</text>
+<text x="113.14285714285714" y="433.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="202.28571428571428" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="275.42857142857144" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Release</text>
+<text x="275.42857142857144" y="372" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Notes</text>
+<text x="275.42857142857144" y="396" font-size="13.5" fill="#1e293b" text-anchor="middle">What shipped, why</text>
+<text x="275.42857142857144" y="414.5" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="364.57142857142856" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="437.71428571428567" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Docs</text>
+<text x="437.71428571428567" y="374" font-size="13.5" fill="#1e293b" text-anchor="middle">Keep docs true</text>
+<text x="437.71428571428567" y="392.5" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="526.8571428571429" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="600.0" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Lint Debt</text>
+<text x="600.0" y="374" font-size="13.5" fill="#1e293b" text-anchor="middle">Style and</text>
+<text x="600.0" y="392.5" font-size="13.5" fill="#1e293b" text-anchor="middle">warnings</text>
+<text x="600.0" y="411.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="689.1428571428571" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="762.2857142857142" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Dependency</text>
+<text x="762.2857142857142" y="372" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Upgrade</text>
+<text x="762.2857142857142" y="396" font-size="13.5" fill="#1e293b" text-anchor="middle">Safe version</text>
+<text x="762.2857142857142" y="414.5" font-size="13.5" fill="#1e293b" text-anchor="middle">bumps</text>
+<text x="762.2857142857142" y="433.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="851.4285714285713" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="924.5714285714284" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Security /</text>
+<text x="924.5714285714284" y="372" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">CVE</text>
+<text x="924.5714285714284" y="396" font-size="13.5" fill="#1e293b" text-anchor="middle">Vulnerability</text>
+<text x="924.5714285714284" y="414.5" font-size="13.5" fill="#1e293b" text-anchor="middle">scan</text>
+<text x="924.5714285714284" y="433.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<rect x="1013.7142857142857" y="320" width="146.28571428571428" height="135" rx="12" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<text x="1086.857142857143" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Flaky Test</text>
+<text x="1086.857142857143" y="374" font-size="13.5" fill="#1e293b" text-anchor="middle">Quarantine and</text>
+<text x="1086.857142857143" y="392.5" font-size="13.5" fill="#1e293b" text-anchor="middle">fix</text>
+<text x="1086.857142857143" y="411.0" font-size="13.5" fill="#1e293b" text-anchor="middle">planned</text>
+<line x1="1086.857142857143" y1="264" x2="1086.857142857143" y2="316" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="1011.7142857142857" y1="387" x2="1001.7142857142856" y2="387" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="849.4285714285713" y1="387" x2="839.4285714285713" y2="387" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="687.1428571428571" y1="387" x2="677.1428571428571" y2="387" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="524.8571428571429" y1="387" x2="514.8571428571429" y2="387" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="362.57142857142856" y1="387" x2="352.57142857142856" y2="387" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="200.28571428571428" y1="387" x2="190.28571428571428" y2="387" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="40" y="512" font-size="15" fill="#64748b" text-anchor="start">Rule: no measurable gate, no autonomous mode. Handoff packet between stations carries hashes, evidence, risks, budget, trace.</text>
+</svg>

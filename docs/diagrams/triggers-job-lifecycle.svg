@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="665" viewBox="0 0 1200 665" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="665" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Job Triggers and Lifecycle — what starts work</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Asynchronous by default: durable queue, job id, progress stream. Synchronous only for bounded interactive calls.</text>
+<rect x="40" y="120" width="300" height="400" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="190.0" y="150" font-size="19" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Trigger Types</text>
+<text x="190.0" y="175" font-size="13.5" fill="#1e293b" text-anchor="middle">On-demand — UI, CLI, API</text>
+<text x="190.0" y="193.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Scheduled — cron, timezone,</text>
+<text x="190.0" y="212.0" font-size="13.5" fill="#1e293b" text-anchor="middle">honest missed-run handling</text>
+<text x="190.0" y="230.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Event — work item, PR, push,</text>
+<text x="190.0" y="249.0" font-size="13.5" fill="#1e293b" text-anchor="middle">pipeline failed, label</text>
+<text x="190.0" y="267.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Condition — eval drop,</text>
+<text x="190.0" y="286.0" font-size="13.5" fill="#1e293b" text-anchor="middle">budget, queue age</text>
+<text x="190.0" y="304.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Chained — handoff, repair</text>
+<text x="190.0" y="323.0" font-size="13.5" fill="#1e293b" text-anchor="middle">Inbound webhook — signed</text>
+<rect x="500" y="140" width="300" height="76" rx="12" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+<text x="650.0" y="170" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Queued</text>
+<text x="650.0" y="193" font-size="13.5" fill="#1e293b" text-anchor="middle">durable, prioritized</text>
+<rect x="500" y="234" width="300" height="76" rx="12" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+<text x="650.0" y="264" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Running</text>
+<text x="650.0" y="287" font-size="13.5" fill="#1e293b" text-anchor="middle">sandbox, budget meter</text>
+<line x1="650" y1="216" x2="650" y2="230" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="500" y="328" width="300" height="76" rx="12" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+<text x="650.0" y="358" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Waiting Review</text>
+<text x="650.0" y="381" font-size="13.5" fill="#1e293b" text-anchor="middle">human gate, SLA</text>
+<line x1="650" y1="310" x2="650" y2="324" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="500" y="422" width="300" height="76" rx="12" fill="#ffffff" stroke="#15803d" stroke-width="2"/>
+<text x="650.0" y="452" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Succeeded</text>
+<text x="650.0" y="475" font-size="13.5" fill="#1e293b" text-anchor="middle">evidence pack</text>
+<line x1="650" y1="404" x2="650" y2="418" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="500" y="516" width="300" height="76" rx="12" fill="#ffffff" stroke="#be123c" stroke-width="2"/>
+<text x="650.0" y="546" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Failed / Dead-Letter</text>
+<text x="650.0" y="569" font-size="13.5" fill="#1e293b" text-anchor="middle">replay with reason</text>
+<line x1="650" y1="498" x2="650" y2="512" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="900" y="170" width="260" height="150" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+<text x="1030.0" y="200" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Notify</text>
+<text x="1030.0" y="224" font-size="13.5" fill="#1e293b" text-anchor="middle">UI badge, work-item</text>
+<text x="1030.0" y="242.5" font-size="13.5" fill="#1e293b" text-anchor="middle">comment, webhook out,</text>
+<text x="1030.0" y="261.0" font-size="13.5" fill="#1e293b" text-anchor="middle">completion evidence.</text>
+<rect x="900" y="370" width="260" height="150" rx="12" fill="#fff1f2" stroke="#be123c" stroke-width="2"/>
+<text x="1030.0" y="400" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Guardrails</text>
+<text x="1030.0" y="424" font-size="13.5" fill="#1e293b" text-anchor="middle">Idempotency keys,</text>
+<text x="1030.0" y="442.5" font-size="13.5" fill="#1e293b" text-anchor="middle">per-repo lock, GPU</text>
+<text x="1030.0" y="461.0" font-size="13.5" fill="#1e293b" text-anchor="middle">serialization, storm</text>
+<text x="1030.0" y="479.5" font-size="13.5" fill="#1e293b" text-anchor="middle">debounce, loop prevention.</text>
+<line x1="344" y1="320" x2="496" y2="178" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="804" y1="420" x2="896" y2="260" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="804" y1="500" x2="896" y2="445" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="40" y="632" font-size="15" fill="#64748b" text-anchor="start">A trigger can never grant more autonomy than the station has earned. Missed schedules are reported, never faked green.</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="600" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Brain — local SLM and cloud base models, one router</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Small Language Model (SLM) fine-tuned locally is the protagonist; cloud models are escalation, teacher, and shadow.</text>
+<rect x="40" y="170" width="240" height="200" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="160.0" y="200" font-size="19" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Stations Ask</text>
+<text x="160.0" y="225" font-size="13.5" fill="#1e293b" text-anchor="middle">Repair, review, plan,</text>
+<text x="160.0" y="243.5" font-size="13.5" fill="#1e293b" text-anchor="middle">triage — each with</text>
+<text x="160.0" y="262.0" font-size="13.5" fill="#1e293b" text-anchor="middle">budget, data class,</text>
+<text x="160.0" y="280.5" font-size="13.5" fill="#1e293b" text-anchor="middle">and risk tier.</text>
+<rect x="400" y="140" width="330" height="260" rx="12" fill="#eff6ff" stroke="#1e3a5f" stroke-width="2"/>
+<text x="565.0" y="170" font-size="20" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Model Router</text>
+<text x="565.0" y="196" font-size="13.5" fill="#1e293b" text-anchor="middle">Modes per station:</text>
+<text x="565.0" y="214.5" font-size="13.5" fill="#1e293b" text-anchor="middle">local-only · local-first</text>
+<text x="565.0" y="233.0" font-size="13.5" fill="#1e293b" text-anchor="middle">cascade · cloud-first ·</text>
+<text x="565.0" y="251.5" font-size="13.5" fill="#1e293b" text-anchor="middle">shadow comparison.</text>
+<text x="565.0" y="270.0" font-size="13.5" fill="#1e293b" text-anchor="middle">Escalates on verifier</text>
+<text x="565.0" y="288.5" font-size="13.5" fill="#1e293b" text-anchor="middle">failure or low calibrated</text>
+<text x="565.0" y="307.0" font-size="13.5" fill="#1e293b" text-anchor="middle">confidence. Secret-class</text>
+<text x="565.0" y="325.5" font-size="13.5" fill="#1e293b" text-anchor="middle">data never leaves.</text>
+<rect x="850" y="110" width="310" height="170" rx="12" fill="#faf5ff" stroke="#6d28d9" stroke-width="2"/>
+<text x="1005.0" y="140" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Local Fine-Tuned SLM</text>
+<text x="1005.0" y="164" font-size="13.5" fill="#1e293b" text-anchor="middle">Qwen3-4B base + adapter,</text>
+<text x="1005.0" y="182.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Q4_K_M, 16K context,</text>
+<text x="1005.0" y="201.0" font-size="13.5" fill="#1e293b" text-anchor="middle">8 GB VRAM. Gate scores</text>
+<text x="1005.0" y="219.5" font-size="13.5" fill="#1e293b" text-anchor="middle">vs untuned base.</text>
+<rect x="850" y="320" width="310" height="170" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="1005.0" y="350" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Cloud Base Models</text>
+<text x="1005.0" y="374" font-size="13.5" fill="#1e293b" text-anchor="middle">OpenRouter · Together ·</text>
+<text x="1005.0" y="392.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Fireworks · Azure AI</text>
+<text x="1005.0" y="411.0" font-size="13.5" fill="#1e293b" text-anchor="middle">Foundry. Teacher, judge,</text>
+<text x="1005.0" y="429.5" font-size="13.5" fill="#1e293b" text-anchor="middle">escalation, shadow.</text>
+<line x1="284" y1="270" x2="396" y2="270" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="734" y1="220" x2="846" y2="195" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<line x1="734" y1="330" x2="846" y2="400" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<path d="M 1005 494 C 1005 545, 565 545, 565 404" fill="none" stroke="#6d28d9" stroke-width="2.5" marker-end="url(#arr)" stroke-dasharray="6 5"/>
+<text x="785" y="562" font-size="15" fill="#6d28d9" text-anchor="middle">Shadow pairs and overrides become fine-tune data</text>
+</svg>

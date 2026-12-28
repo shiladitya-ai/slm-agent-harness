@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="490" viewBox="0 0 1200 490" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1200" height="490" fill="#f8fafc"/>
+<text x="40" y="48" font-size="29" fill="#1e3a5f" text-anchor="start" font-weight="bold">Story Navigation — five items, one story</text>
+<text x="40" y="78" font-size="16" fill="#64748b" text-anchor="start">Work comes in, the factory does it, you approve, it learns. Everything else is a tab, panel, or palette action.</text>
+<rect x="190" y="104" width="190" height="40" rx="20" fill="#2563eb"/>
+<text x="285.0" y="130" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">Work comes in</text>
+<line x1="384" y1="124" x2="412" y2="124" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="416" y="104" width="190" height="40" rx="20" fill="#0f766e"/>
+<text x="511.0" y="130" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">Factory does it</text>
+<line x1="610" y1="124" x2="638" y2="124" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="642" y="104" width="190" height="40" rx="20" fill="#b45309"/>
+<text x="737.0" y="130" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">You approve</text>
+<line x1="836" y1="124" x2="864" y2="124" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="868" y="104" width="190" height="40" rx="20" fill="#6d28d9"/>
+<text x="963.0" y="130" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">It learns</text>
+<rect x="40.0" y="190" width="211.2" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="145.6" y="220" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Home</text>
+<text x="145.6" y="244" font-size="13.5" fill="#1e293b" text-anchor="middle">What needs you now,</text>
+<text x="145.6" y="262.5" font-size="13.5" fill="#1e293b" text-anchor="middle">factory health, and</text>
+<text x="145.6" y="281.0" font-size="13.5" fill="#1e293b" text-anchor="middle">the one next step.</text>
+<rect x="267.2" y="190" width="211.2" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="372.79999999999995" y="220" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Work</text>
+<text x="372.79999999999995" y="244" font-size="13.5" fill="#1e293b" text-anchor="middle">One queue: Needs me /</text>
+<text x="372.79999999999995" y="262.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Running / Done. Story</text>
+<text x="372.79999999999995" y="281.0" font-size="13.5" fill="#1e293b" text-anchor="middle">ribbon on every item.</text>
+<rect x="494.4" y="190" width="211.2" height="150" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="600.0" y="220" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Factory</text>
+<text x="600.0" y="244" font-size="13.5" fill="#1e293b" text-anchor="middle">Stations as a visual</text>
+<text x="600.0" y="262.5" font-size="13.5" fill="#1e293b" text-anchor="middle">production line, in</text>
+<text x="600.0" y="281.0" font-size="13.5" fill="#1e293b" text-anchor="middle">story order. Launch runs.</text>
+<rect x="721.5999999999999" y="190" width="211.2" height="150" rx="12" fill="#faf5ff" stroke="#6d28d9" stroke-width="2"/>
+<text x="827.1999999999999" y="220" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Brain</text>
+<text x="827.1999999999999" y="244" font-size="13.5" fill="#1e293b" text-anchor="middle">The models: local SLM</text>
+<text x="827.1999999999999" y="262.5" font-size="13.5" fill="#1e293b" text-anchor="middle">+ cloud, routing,</text>
+<text x="827.1999999999999" y="281.0" font-size="13.5" fill="#1e293b" text-anchor="middle">memory, evals, cost.</text>
+<rect x="948.8" y="190" width="211.2" height="150" rx="12" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+<text x="1054.3999999999999" y="220" font-size="18" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Connect</text>
+<text x="1054.3999999999999" y="244" font-size="13.5" fill="#1e293b" text-anchor="middle">Providers and health:</text>
+<text x="1054.3999999999999" y="262.5" font-size="13.5" fill="#1e293b" text-anchor="middle">repo, CI/CD, work items,</text>
+<text x="1054.3999999999999" y="281.0" font-size="13.5" fill="#1e293b" text-anchor="middle">models, sandbox, MCP.</text>
+<rect x="40" y="370" width="1120" height="84" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="600.0" y="400" font-size="17" fill="#1e3a5f" text-anchor="middle" font-weight="bold">Footer — not navigation</text>
+<text x="600.0" y="423" font-size="13.5" fill="#1e293b" text-anchor="middle">Ctrl+K command palette (commands catalog)  ·  Terminal bottom-panel toggle  ·  Settings gear  ·  Health dot  ·  Only two badges: Work needs-you count,</text>
+<text x="600.0" y="441.5" font-size="13.5" fill="#1e293b" text-anchor="middle">Connect degraded</text>
+</svg>

@@ -49,6 +49,10 @@ what evidence decided, and what needs a human.
 
 ## 1. Information architecture and navigation — the story
 
+![Story navigation: five items in story order, footer utilities below.](diagrams/story-navigation.svg)
+
+*Story navigation: five items in story order, footer utilities below. Mermaid source for this diagram remains in the text below as the editable original.*
+
 The product story in one line: **work comes in → the factory does it →
 you approve → it learns.** Navigation reads as that story, not as a
 feature inventory. Five primary items, maximum. Everything else is
@@ -207,6 +211,10 @@ string so back/forward and sharing work:
 
 ## 2. End-to-end process flow
 
+![End-to-end process from intake to learn, human review gates marked.](diagrams/end-to-end-process.svg)
+
+*End-to-end process from intake to learn, human review gates marked. Mermaid source for this diagram remains in the text below as the editable original.*
+
 One work item's journey. The durable object is the **ticket work-order**
 (Phase 4 candidate 1): created before execution, stations claim/update
 it, a restarted session resumes from the ticket, not chat context.
@@ -361,6 +369,10 @@ flowchart LR
 
 ### 2.2 Initial setup (Day 0) vs change management (Day 2)
 
+![Initial setup (Day 0) wizard versus change management (Day 2).](diagrams/setup-vs-change.svg)
+
+*Initial setup (Day 0) wizard versus change management (Day 2). Mermaid source for this diagram remains in the text below as the editable original.*
+
 Two lifecycles, deliberately different UI. Setup is a guided wizard
 that disappears; change is a permanent, audited flow. Conflating
 them is how silent config drift happens.
@@ -439,6 +451,10 @@ flowchart LR
 ```
 
 ### 2.3 Partial completion and mid-pipeline entry — not from scratch
+
+![Partial completion: mid-pipeline entry, skipped-verified stations, send-back.](diagrams/partial-entry-resume.svg)
+
+*Partial completion: mid-pipeline entry, skipped-verified stations, send-back. Mermaid source for this diagram remains in the text below as the editable original.*
 
 **Design rule: the factory is a resumable pipeline over durable
 state, not a from-scratch run.** Work enters at the station matching
@@ -675,6 +691,10 @@ versions it completed under, and its evidence stays valid.
 ---
 
 ## 3. Software-factory stations catalog
+
+![The fourteen software-factory stations as a production line; built stations show gate scores.](diagrams/station-pipeline.svg)
+
+*The fourteen software-factory stations as a production line; built stations show gate scores. Mermaid source for this diagram remains in the text below as the editable original.*
 
 A station is a small single-job worker: narrow input contract, narrow
 output contract, deterministic verifier, measurable gate. Stations are
@@ -1065,6 +1085,10 @@ Home "needs you" item, not a surprise mid-run.
 
 ### 4.6 Integrations architecture
 
+![Integrations architecture: factory core, normalized contracts, provider adapters.](diagrams/integrations-architecture.svg)
+
+*Integrations architecture: factory core, normalized contracts, provider adapters. Mermaid source for this diagram remains in the text below as the editable original.*
+
 ```mermaid
 flowchart LR
   subgraph core["Factory Core — process, stations, review gates, UI; vendor-blind"]
@@ -1372,6 +1396,10 @@ where each run executed and why.
 
 ## 6. Brain — local SLM and cloud base models, routing, optimization
 
+![Brain: local fine-tuned SLM and cloud base models behind one router.](diagrams/brain-model-router.svg)
+
+*Brain: local fine-tuned SLM and cloud base models behind one router. Mermaid source for this diagram remains in the text below as the editable original.*
+
 Brain holds **both** model classes, because the factory's economics
 and privacy come from choosing between them per station and per
 ticket — not from picking one. Tabs, not nav: **Models / Routing /
@@ -1493,6 +1521,10 @@ model changes.
 ---
 
 ## 7. Job triggers and execution modes — what starts work, sync vs async
+
+![Job trigger types feeding the asynchronous job lifecycle.](diagrams/triggers-job-lifecycle.svg)
+
+*Job trigger types feeding the asynchronous job lifecycle. Mermaid source for this diagram remains in the text below as the editable original.*
 
 A station never starts itself. Every run traces to a **trigger**: a
 recorded reason work began, with an actor, a source, and parameters.
@@ -1639,6 +1671,10 @@ triggers are factory configuration, not a sixth destination.
 ---
 
 ## 8. Programmatic surfaces — API-first, the UI is one client
+
+![Programmatic surfaces over one API: UI, CLI, PowerShell, REST, MCP, Playwright.](diagrams/programmatic-surfaces.svg)
+
+*Programmatic surfaces over one API: UI, CLI, PowerShell, REST, MCP, Playwright. Mermaid source for this diagram remains in the text below as the editable original.*
 
 Principle: **every UI action is an API call; there is no UI-only
 functionality.** The React control plane, the CLI, the PowerShell
