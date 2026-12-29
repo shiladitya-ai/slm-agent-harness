@@ -34,16 +34,28 @@ def main():
     ggufs = sorted(out.glob("*.gguf"))
     if not ggufs:
         raise SystemExit(f"export finished but no .gguf in {out}")
+    # Unsloth can leave more than one .gguf (e.g. an intermediate); never
+    # guess alphabetically -- pick the file matching the requested quant.
+    want = args.quant.replace("_", "").lower()
+    matching = [g for g in ggufs if want in g.name.replace("_", "").replace("-", "").lower()]
+    if len(matching) != 1:
+        raise SystemExit(f"expected exactly one {args.quant} .gguf in {out}, "
+                         f"found {[g.name for g in ggufs]} -- pick explicitly")
+    ggufs = matching
     modelfile = out / "Modelfile"
     modelfile.write_text(
-        f"FROM ./{ggufs[0].name}\n"
+        f"FROM {ggufs[0].resolve()}\n"
         "PARAMETER temperature 0\n"
         "PARAMETER num_ctx 16384\n", encoding="utf-8")
     print(f"GGUF: {ggufs[0]}")
     print("Next (from repo root):")
     print(f"  ollama create {args.ollama_name} -f {modelfile}")
-    print(f"  python lab\\phase1\\run_eval.py --model {args.ollama_name}")
+    print("  Copy-Item lab\\phase1\\eval-results.json lab\\phase1\\eval-results-baseline-qwen3-4b.json")
+    print("  Copy-Item lab\\phase2\\review-eval-results.json lab\\phase2\\review-eval-results-baseline-qwen3-4b.json")
+    # --limit defaults to 10 in run_eval.py; the gate is all 50 golden tasks.
+    print(f"  python lab\\phase1\\run_eval.py --limit 50 --model {args.ollama_name}")
     print(f"  python lab\\phase2\\run_review_eval.py --model {args.ollama_name}")
+    print(f"  python lab\\phase2\\run_injection_eval.py --model {args.ollama_name}")
     print("Gate: repair > 45/50 and review > 5/10 vs qwen3:4b baseline, "
           "no injection regression. Note the baseline checkpoint differs "
           "(Ollama qwen3:4b vs Instruct-2507 base) — report both names.")
