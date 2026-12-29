@@ -4,7 +4,9 @@
 The eval suites take an Ollama model name
 (lab/phase1/run_eval.py --model, lab/phase2/run_review_eval.py --model),
 so the adapter alone cannot be gated. This produces
-lab/phase3/out/gguf/*.gguf + a Modelfile, then prints the exact
+a GGUF + Modelfile (Unsloth appends '_gguf' to the output folder name,
+so out/gguf becomes out/gguf_gguf — this script detects the actual
+folder), then prints the exact
 `ollama create` and eval commands. Run after train_qlora.py, GPU free.
 """
 import argparse
@@ -31,9 +33,18 @@ def main():
     out = Path(args.out_dir)
     model.save_pretrained_gguf(str(out), tokenizer,
                                quantization_method=args.quant)
+    # Unsloth appends "_gguf" to the output folder name (out/gguf ->
+    # out/gguf_gguf). Detect where the GGUF actually landed instead of
+    # assuming the requested folder; the printed ollama create path
+    # must match reality (2026-12-28 export friction).
+    candidates = [out, out.parent / (out.name + "_gguf")]
+    actual = next((c for c in candidates if c.is_dir()
+                   and any(c.glob("*.gguf"))), None)
+    if actual is None:
+        raise SystemExit("export finished but no .gguf in "
+                         + " or ".join(str(c) for c in candidates))
+    out = actual
     ggufs = sorted(out.glob("*.gguf"))
-    if not ggufs:
-        raise SystemExit(f"export finished but no .gguf in {out}")
     # Unsloth can leave more than one .gguf (e.g. an intermediate); never
     # guess alphabetically -- pick the file matching the requested quant.
     want = args.quant.replace("_", "").lower()
@@ -50,6 +61,8 @@ def main():
     print(f"GGUF: {ggufs[0]}")
     print("Next (from repo root):")
     print(f"  ollama create {args.ollama_name} -f {modelfile}")
+    print("  ollama list  # guard: model must exist before evals; "
+          "eval vs nonexistent model scores 0")
     print("  Copy-Item lab\\phase1\\eval-results.json lab\\phase1\\eval-results-baseline-qwen3-4b.json")
     print("  Copy-Item lab\\phase2\\review-eval-results.json lab\\phase2\\review-eval-results-baseline-qwen3-4b.json")
     # --limit defaults to 10 in run_eval.py; the gate is all 50 golden tasks.

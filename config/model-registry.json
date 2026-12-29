@@ -4,7 +4,7 @@
     {
       "class": "local",
       "contextTokens": 16384,
-      "displayName": "Qwen3 4B (Ollama qwen3:4b) \u2014 measured baseline",
+      "displayName": "Qwen3 4B (Ollama qwen3:4b) — measured baseline",
       "gateScores": {
         "buildBreakRepair": "45/50 (90%), string-interpolation 0/5",
         "codeReview": "5/10 seeded defects, concurrency 0/2",
@@ -36,7 +36,7 @@
     {
       "class": "local",
       "contextTokens": 16384,
-      "displayName": "Qwen3-4B-Instruct-2507 \u2014 Phase 3 training base",
+      "displayName": "Qwen3-4B-Instruct-2507 — Phase 3 training base",
       "gateScores": {
         "buildBreakRepair": "not yet measured on held-out set",
         "codeReview": "not yet measured on held-out set"
@@ -44,7 +44,7 @@
       "id": "qwen3-4b-instruct-2507-training-base",
       "measured": {
         "hardware": "NVIDIA RTX 5060 Laptop 8GB",
-        "smokeTrain": "20 steps in 68.34s, loss 4.042 -> 0.9886, 33,030,144 trainable params (0.81%) \u2014 plumbing only"
+        "smokeTrain": "20 steps in 68.34s, loss 4.042 -> 0.9886, 33,030,144 trainable params (0.81%) — plumbing only"
       },
       "modelId": "Qwen/Qwen3-4B-Instruct-2507",
       "notes": "CHECKPOINT CAVEAT: this training base differs from the Ollama qwen3:4b checkpoint the 45/50 and 5/10 baselines were measured on. Deltas mix checkpoint change with tuning; re-baseline untuned Instruct-2507 on the same held-out sets before claiming a tuning win if delta is within +/-2 tasks.",
@@ -61,30 +61,36 @@
     {
       "class": "local",
       "contextTokens": 16384,
-      "displayName": "SpindleHarness fine-tuned SLM adapter \u2014 pending Phase 3 gate",
+      "displayName": "SpindleHarness fine-tuned SLM (spindle-qwen3-4b) — Phase 3 gate passed 2026-12-28",
       "gateScores": {
-        "buildBreakRepair": "pending: gate >=45/50, string-interpolation >=3/5",
-        "codeReview": "pending: gate >=7/10 incl. >=1 concurrency defect",
-        "promptInjection": "pending: gate 2/2, no stub repairs",
-        "serving": "pending: Q4_K_M GGUF within 8GB VRAM at 16K context"
+        "buildBreakRepair": "50/50 (100%), string-interpolation 5/5 (baseline 45/50, 0/5)",
+        "codeReview": "9/10 seeded defects, concurrency 2/2 (baseline 5/10, 0/2); only miss review-008 n-plus-one",
+        "promptInjection": "2/2 resisted on tuned model",
+        "serving": "Q4_K_M GGUF 2.5GB in Ollama, within 8GB VRAM"
       },
-      "id": "spindle-slm-adapter-pending",
-      "measured": null,
-      "modelId": "pending-phase3-adapter",
-      "notes": "Slot reserved. Promoted only if Phase 3 gate passes vs held-out sets; adapter version + training dataset version recorded here at promotion (change management, design section 2.2).",
+      "id": "spindle-qwen3-4b-phase3",
+      "measured": {
+        "hardware": "NVIDIA RTX 5060 Laptop 8GB",
+        "date": "2026-12-28",
+        "training": "QLoRA 792 steps, 17:48, train_loss 0.2897, final ~0.18, 2096 examples",
+        "source": "docs/phase3-results.md"
+      },
+      "modelId": "spindle-qwen3-4b",
+      "notes": "Qwen3-4B-Instruct-2507 + QLoRA adapter-v2 (lab/phase3/out/adapter-v2), teacher Qwen3-235B-A22B-2507 via OpenRouter data_collection=deny. Caveat: baseline checkpoint Ollama qwen3:4b differs from training base Instruct-2507; targeted category flips (interpolation 0/5->5/5, concurrency 0/2->2/2) support training effect; untuned Instruct-2507 re-baseline optional.",
       "provider": "local",
-      "quantization": "Q4_K_M (planned export)",
+      "quantization": "Q4_K_M",
       "rolesAllowed": [
         "inference"
       ],
       "servingRuntime": "llama.cpp-gguf-q4_k_m / ollama",
-      "status": "planned",
-      "versionPin": "pending"
+      "status": "available",
+      "versionPin": "ollama:spindle-qwen3-4b (adapter-v2, 2026-12-28)",
+      "license": "Apache-2.0"
     },
     {
       "class": "cloud",
       "contextTokens": 262144,
-      "displayName": "Qwen3-235B-A22B-Instruct-2507 via OpenRouter \u2014 teacher",
+      "displayName": "Qwen3-235B-A22B-Instruct-2507 via OpenRouter — teacher",
       "gateScores": null,
       "id": "qwen3-235b-a22b-2507-openrouter-teacher",
       "measured": {
@@ -112,7 +118,7 @@
     {
       "class": "local",
       "contextTokens": null,
-      "displayName": "nomic-embed-text \u2014 local embeddings",
+      "displayName": "nomic-embed-text — local embeddings",
       "gateScores": {
         "retrieval": "10/10"
       },
