@@ -142,7 +142,7 @@ local tickets + local model + local jail + built-in MCP.
 
 - **Verifies:** summary diff of all config written to `.spindle/`
   in the repo validates against `config/project-profile.schema.json`
-  (`python lab\validate_config.py` green), first demo ticket runs
+  (`python lab\validate_config.py --require-profile` green — it validates the written profile against the schema, not just the registries), first demo ticket runs
   end to end (intake → station → verification → draft PR or local
   equivalent → approval), audit log shows actor + surface.
 - **Expected output:** setup marked complete with date, config

@@ -30,7 +30,8 @@
       ],
       "servingRuntime": "ollama",
       "status": "available",
-      "versionPin": "ollama:qwen3:4b"
+      "versionPin": "ollama:qwen3:4b",
+      "license": "Apache-2.0"
     },
     {
       "class": "local",
@@ -54,7 +55,8 @@
       ],
       "servingRuntime": "transformers-unsloth-training",
       "status": "available",
-      "versionPin": "Qwen/Qwen3-4B-Instruct-2507"
+      "versionPin": "Qwen/Qwen3-4B-Instruct-2507",
+      "license": "Apache-2.0"
     },
     {
       "class": "local",
@@ -104,7 +106,8 @@
       ],
       "servingRuntime": "openrouter-api",
       "status": "planned",
-      "versionPin": "qwen/qwen3-235b-a22b-2507"
+      "versionPin": "qwen/qwen3-235b-a22b-2507",
+      "license": "Apache-2.0"
     },
     {
       "class": "local",
@@ -126,7 +129,8 @@
       ],
       "servingRuntime": "ollama",
       "status": "available",
-      "versionPin": "ollama:nomic-embed-text"
+      "versionPin": "ollama:nomic-embed-text",
+      "license": "Apache-2.0"
     }
   ],
   "schemaVersion": 1
