@@ -63,6 +63,43 @@ License-clean only: synthetic and ours, never employer-internal code or data.
 Quality beats quantity: ~3,000 clean, diverse, deduplicated examples beat
 30,000 sloppy ones; 10% held out to detect overfitting.
 
+## Teacher data vs examples vs golden prompts vs QLoRA training data
+
+Think of it as school: **seed prompts ask, the teacher answers, validation
+keeps examples, QLoRA trains on them, golden tasks grade the result.**
+
+![Teacher data flow: seed prompts, teacher data, examples, QLoRA training data, with golden tasks held out for the gate](diagrams/teacher-data-flow.svg)
+
+*What flows into training — and what must never enter it. Golden data
+judges; teacher data teaches.*
+
+- **Seed prompts** — scenario templates plus a seed matrix: "generate a C#
+  build-break task about string interpolation, with the ideal repair in
+  station JSON format." Not training data. The recipe, not the meal.
+- **Teacher data** — raw output from the big teacher model (Qwen3-235B via
+  OpenRouter, license-clean under Apache 2.0): a candidate task plus its
+  ideal answer. Untrusted until validated — in the Dec 28, 2026 full run
+  ~36% of teacher output was rejected by schema/contract checks. Rejection
+  is the validator doing its job, not a failure.
+- **Examples** — one validated row = one example: instruction/input → ideal
+  output, schema-checked and deduplicated. The pilot kept 20 examples; the
+  full run keeps 1,980 more.
+- **QLoRA training data** — the final file the trainer consumes:
+  `train-v2.jsonl`, 2,096 rows = 96 curated/curriculum examples + 2,000
+  teacher examples, formatted as chat turns. QLoRA (Quantized Low-Rank
+  Adaptation) trains only the small adapter on the 8GB GPU, computing loss
+  against the ideal answers.
+- **Golden prompts / golden tasks** — completely separate: the 50 repair +
+  10 review tasks with known answers. The exam paper. **Never trained on** —
+  training on them would fake the score, which was exactly the flaw in the
+  old 177-example set (60 of its rows were the eval sets themselves). Golden
+  tasks only judge the finished model against the baselines: repair 45/50,
+  review 5/10.
+
+That separation — teacher data teaches, golden data judges — is what makes
+the Phase 3 gate honest: the model is graded on tasks it has never seen, so
+an improved score means improved skill, not memorization.
+
 ## Key hyperparameters
 
 | Knob | Typical | Meaning |

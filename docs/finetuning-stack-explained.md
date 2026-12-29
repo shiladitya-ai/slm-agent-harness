@@ -19,6 +19,11 @@ Flywheel: harness traces + curriculum -> dataset -> QLoRA adapter ->
 merge -> GGUF -> publish (HF + Ollama) -> harness defaults to tuned SLM ->
 better traces.
 
+Where the dataset comes from — seed prompts, teacher data, validated
+examples, and the held-out golden tasks that judge the result — is explained
+in [Teacher data vs examples vs golden prompts vs QLoRA training
+data](finetuning-deep-dive.md#teacher-data-vs-examples-vs-golden-prompts-vs-qlora-training-data).
+
 ## Glossary
 
 - **GGUF** — **GPT-Generated Unified Format**. Single-file model format from
