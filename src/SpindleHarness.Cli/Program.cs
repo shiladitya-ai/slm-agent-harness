@@ -3,8 +3,9 @@ using SpindleHarness.Core;
 
 // spindle repair <task-dir> [--yes] [--model qwen3:4b]
 // spindle review <file.cs> [--json] [--model qwen3:4b]
+// spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 2 || argsList[0] is not ("repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 2 || argsList[0] is not ("ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -15,8 +16,127 @@ if (argsList.Count < 2 || argsList[0] is not ("repair" or "review" or "mcp-serve
     Console.WriteLine("       spindle ui <workspace-root> [port]");
     Console.WriteLine("       spindle rag-index <workspace-root>");
     Console.WriteLine("       spindle rag-query <workspace-root> \"<query>\"");
+    Console.WriteLine("       spindle ticket create <workspace-root> \"<goal>\" [--risk low|medium|high|critical] [--json]");
+    Console.WriteLine("       spindle ticket list|show|resume <workspace-root> [ticket-id] [--json]");
+    Console.WriteLine("       spindle ticket assess <workspace-root> <ticket-id> [--branch-diff] [--ci-green] [--approved-spec] [--apply] [--json]");
+    Console.WriteLine("       spindle ticket selftest [workspace-root]");
     return 2;
 }
+
+// Phase 4a ticket work-orders: local provider, no model required.
+if (argsList[0] == "ticket")
+{
+    var jsonOut = argsList.Contains("--json");
+    string Opt(string name, string fallback)
+    {
+        var i = argsList.IndexOf(name);
+        return i >= 0 && i + 1 < argsList.Count ? argsList[i + 1] : fallback;
+    }
+    void Emit(object value, string human)
+    {
+        Console.WriteLine(jsonOut
+            ? JsonSerializer.Serialize(value, TicketStore.JsonOptions)
+            : human);
+    }
+    if (argsList.Count < 2) { Console.WriteLine("Usage: spindle ticket create|list|show|assess|resume|selftest ..."); return 2; }
+    var sub = argsList[1];
+    if (sub == "selftest")
+    {
+        var ws = argsList.Count > 2 ? Path.GetFullPath(argsList[2]) : Directory.GetCurrentDirectory();
+        return TicketSelfTest.Run(ws, Console.Out) ? 0 : 1;
+    }
+    if (argsList.Count < 3) { Console.WriteLine("Missing <workspace-root>"); return 2; }
+    var workspace = Path.GetFullPath(argsList[2]);
+    var store = new TicketStore(workspace);
+    switch (sub)
+    {
+        case "create":
+        {
+            var goal = string.Join(" ", argsList.Skip(3)
+                .TakeWhile(a => a is not ("--risk" or "--json")));
+            if (goal.Length == 0) { Console.WriteLine("Missing <goal>"); return 2; }
+            var risk = Enum.TryParse<RiskTier>(Opt("--risk", "medium"), ignoreCase: true, out var r)
+                ? r : RiskTier.Medium;
+            var ticket = TicketWorkOrder.Create(goal, risk);
+            store.Save(ticket);
+            Emit(ticket, $"Created {ticket.Id}  [{ticket.RiskTier}]  {ticket.Goal}\n" +
+                         $"Plan: {string.Join(" -> ", ticket.StationPlan.Select(s => s.Station))}");
+            return 0;
+        }
+        case "list":
+        {
+            var tickets = store.List();
+            Emit(tickets, tickets.Count == 0
+                ? "No tickets. Create one: spindle ticket create <workspace> \"<goal>\""
+                : string.Join("\n", tickets.Select(t =>
+                    $"{t.Id}  [{t.RiskTier}]  next={t.NextStation()?.Station ?? "done"}  {t.Goal}")));
+            return 0;
+        }
+        case "show":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            var ticket = store.Load(argsList[3]);
+            if (ticket is null) { Console.WriteLine($"Ticket not found: {argsList[3]}"); return 1; }
+            Emit(ticket, $"{ticket.Id}  [{ticket.RiskTier}]  entry={ticket.EntryPoint ?? "(not assessed)"}\n" +
+                         $"Goal: {ticket.Goal}\n" +
+                         string.Join("\n", ticket.StationPlan.Select(s =>
+                             $"  {s.Station,-20} {s.State}" +
+                             (s.Evidence.Count > 0 ? $"  evidence: {string.Join("; ", s.Evidence)}" : ""))) +
+                         $"\nBudget: tokens={ticket.Budget.Tokens} cost=${ticket.Budget.CostUsd} calls={ticket.Budget.ModelCalls}");
+            return 0;
+        }
+        case "assess":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            var ticket = store.Load(argsList[3]);
+            if (ticket is null) { Console.WriteLine($"Ticket not found: {argsList[3]}"); return 1; }
+            var state = new ArtifactState
+            {
+                HasBranchDiff = argsList.Contains("--branch-diff"),
+                DiffHash = Opt("--diff-hash", "local-diff"),
+                HasApprovedSpec = argsList.Contains("--approved-spec"),
+                SpecHash = Opt("--spec-hash", "local-spec"),
+                CiGreen = argsList.Contains("--ci-green"),
+                CiCommitHash = Opt("--ci-hash", Opt("--diff-hash", "local-diff")),
+                HasSecurityScan = argsList.Contains("--security-scan"),
+                SecurityScanHash = Opt("--diff-hash", "local-diff"),
+                NonTrivialScope = !argsList.Contains("--trivial"),
+            };
+            var result = EntryAssessment.Assess(ticket, state);
+            var applied = false;
+            if (argsList.Contains("--apply"))
+            {
+                EntryAssessment.Apply(ticket, result, actor: "human");
+                store.Save(ticket);
+                applied = true;
+            }
+            Emit(new { result.EntryStation, result.Skips, result.BlockedSkips,
+                       result.Rationale, result.MayAutoApply, applied },
+                $"Proposed entry: {result.EntryStation}  ({result.Rationale})\n" +
+                string.Join("\n", result.Skips.Select(s => $"  skipped-verified {s.Station}: {s.Evidence}")) +
+                (result.BlockedSkips.Count > 0 ? "\n" + string.Join("\n",
+                    result.BlockedSkips.Select(b => $"  skip BLOCKED {b.Station}: {b.Reason}")) : "") +
+                (applied ? "\nApplied to ticket." : "\nNot applied. Re-run with --apply to confirm."));
+            return 0;
+        }
+        case "resume":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            var report = store.Resume(argsList[3]);
+            Emit(report,
+                $"Resume {report.TicketId}: next={report.NextStation ?? "done"}" +
+                (report.InterruptedMidStation ? " (interrupted mid-station, re-enter idempotently)" : "") +
+                $"\nCompleted (verified, not repeated): {string.Join(", ", report.Completed)}" +
+                $"\nSkipped-verified: {string.Join(", ", report.SkippedVerified)}" +
+                $"\nBudget spent (cumulative): tokens={report.Budget.Tokens} cost=${report.Budget.CostUsd} calls={report.Budget.ModelCalls}");
+            return 0;
+        }
+        default:
+            Console.WriteLine($"Unknown ticket command: {sub}");
+            return 2;
+    }
+}
+
 var modelIdx = argsList.IndexOf("--model");
 var modelName = modelIdx >= 0 && modelIdx + 1 < argsList.Count ? argsList[modelIdx + 1] : "qwen3:4b";
 if (argsList[0] == "mcp-server")
