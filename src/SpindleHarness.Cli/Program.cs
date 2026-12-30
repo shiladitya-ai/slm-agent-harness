@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 1 || argsList[0] is not ("repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -26,9 +26,21 @@ if (argsList.Count < 1 || argsList[0] is not ("repo" or "station" or "readiness"
     Console.WriteLine("       spindle repo checks <owner/repo> <sha> [--provider ...] [--json]");
     Console.WriteLine("       spindle repo pr-draft <owner/repo> --head <branch> --base <branch> --title <t> [--body-file <f>] [--head-sha <sha>] [--confirm <sha-prefix>] [--work-items 1,2]");
     Console.WriteLine("       spindle repo selftest");
+    Console.WriteLine("       spindle work selftest [workspace-root]");
     return 2;
 }
 
+
+
+// Phase 4d Work queue UI: API + view over durable tickets. Self-test runs
+// the queue logic over a temp store plus static UI contract checks.
+if (argsList[0] == "work")
+{
+    if (argsList.Count >= 2 && argsList[1] == "selftest")
+        return WorkQueueSelfTest.Run(argsList.Count > 2 ? Path.GetFullPath(argsList[2]) : Directory.GetCurrentDirectory());
+    Console.WriteLine("Usage: spindle work selftest [workspace-root]");
+    return 2;
+}
 
 // Phase 4c repository providers: GitHub + Azure DevOps + Local behind
 // one contract. Draft-PR-only; pr-draft is a dry run until the human

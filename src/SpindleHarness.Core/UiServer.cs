@@ -38,16 +38,11 @@ public static class UiServer
     private static async Task HandleAsync(HttpListenerContext ctx, string workspace, int port, Handlers h, CancellationToken ct)
     {
         var path = ctx.Request.Url!.AbsolutePath;
-        if (ctx.Request.HttpMethod == "POST")
+        if (ctx.Request.HttpMethod == "POST" &&
+            !IsPostAllowed(ctx.Request.Headers["Origin"], ctx.Request.ContentType, port))
         {
-            var origin = ctx.Request.Headers["Origin"];
-            var originOk = origin is null || origin == $"http://localhost:{port}" || origin == $"http://127.0.0.1:{port}";
-            var typeOk = (ctx.Request.ContentType ?? "").StartsWith("application/json");
-            if (!originOk || !typeOk)
-            {
-                await WriteAsync(ctx, 403, "application/json", "{\"error\":\"forbidden origin or content type\"}");
-                return;
-            }
+            await WriteAsync(ctx, 403, "application/json", "{\"error\":\"forbidden origin or content type\"}");
+            return;
         }
         switch (path)
         {
@@ -139,6 +134,12 @@ public static class UiServer
                 var lines = File.Exists(file) ? await File.ReadAllLinesAsync(file, ct) : ["trace not found"];
                 await JsonAsync(ctx, new { lines });
                 break;
+            case "/api/tickets" when ctx.Request.HttpMethod == "GET":
+                await JsonAsync(ctx, WorkQueue.List(workspace));
+                break;
+            case var _ when path.StartsWith("/api/tickets/", StringComparison.Ordinal):
+                await TicketRouteAsync(ctx, workspace, path, ct);
+                break;
             default:
                 var pagePath = Path.Combine(workspace, "ui", "index.html");
                 await WriteAsync(ctx, 200, "text/html", File.Exists(pagePath)
@@ -147,9 +148,87 @@ public static class UiServer
         }
     }
 
+    /// POST guard from the UI security audit: loopback same-origin (or no
+    /// Origin, e.g. curl) and JSON content type only. Foreign-origin or
+    /// non-JSON POSTs are rejected before any handler runs.
+    public static bool IsPostAllowed(string? origin, string? contentType, int port)
+    {
+        var originOk = origin is null
+            || origin == $"http://localhost:{port}"
+            || origin == $"http://127.0.0.1:{port}";
+        var typeOk = (contentType ?? "").StartsWith("application/json");
+        return originOk && typeOk;
+    }
+
+    /// Phase 4d Work queue API over durable tickets:
+    /// GET  /api/tickets                  list + bucket counts
+    /// GET  /api/tickets/<id>             full ticket + ribbon + packets
+    /// POST /api/tickets/<id>/assess      deterministic entry assessment
+    /// POST /api/tickets/<id>/resume      resume report from ticket alone
+    private static async Task TicketRouteAsync(
+        HttpListenerContext ctx, string workspace, string path, CancellationToken ct)
+    {
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        // parts: ["api", "tickets", "<id>", ("assess"|"resume")?]
+        if (parts.Length is < 3 or > 4)
+        {
+            await WriteAsync(ctx, 404, "application/json", "{\"error\":\"not found\"}");
+            return;
+        }
+        var id = Uri.UnescapeDataString(parts[2]);
+        var action = parts.Length == 4 ? parts[3] : null;
+        try
+        {
+            if (action is null && ctx.Request.HttpMethod == "GET")
+            {
+                var detail = WorkQueue.Detail(workspace, id);
+                if (detail is null) await NotFoundTicket(ctx, id);
+                else await JsonAsync(ctx, detail);
+            }
+            else if (action == "assess" && ctx.Request.HttpMethod == "POST")
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                using var doc = JsonDocument.Parse(await reader.ReadToEndAsync(ct));
+                var r = doc.RootElement;
+                bool Flag(string name) =>
+                    r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+                string? Str(string name) =>
+                    r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+                        ? v.GetString() : null;
+                var result = WorkQueue.Assess(workspace, id, new WorkQueue.AssessRequest(
+                    Flag("branchDiff"), Flag("ciGreen"), Flag("approvedSpec"),
+                    Flag("trivial"), Flag("apply"),
+                    Str("diffHash"), Str("specHash"), Str("ciHash")));
+                if (result is null) await NotFoundTicket(ctx, id);
+                else await JsonAsync(ctx, result);
+            }
+            else if (action == "resume" && ctx.Request.HttpMethod == "POST")
+            {
+                var report = WorkQueue.ResumeReport(workspace, id);
+                if (report is null) await NotFoundTicket(ctx, id);
+                else await JsonAsync(ctx, report);
+            }
+            else
+            {
+                await WriteAsync(ctx, 405, "application/json",
+                    "{\"error\":\"method not allowed\"}");
+            }
+        }
+        catch (ArgumentException)
+        {
+            await NotFoundTicket(ctx, id);
+        }
+    }
+
+    private static Task NotFoundTicket(HttpListenerContext ctx, string id) =>
+        WriteAsync(ctx, 404, "application/json",
+            JsonSerializer.Serialize(new { error = $"ticket not found: {id}" }));
+
     private static readonly object[] Commands =
     [
-        new { name = "spindle ui .", what = "This control plane (dashboard, tasks, terminal, MCP, models, memory).", when = "Daily driver" },
+        new { name = "spindle ui .", what = "This control plane (dashboard, work queue, tasks, terminal, MCP, models, memory).", when = "Daily driver" },
+        new { name = "spindle ticket create . \"<goal>\" --risk medium", what = "Durable ticket work-order; appears in the Work queue (Needs me / Running / Done).", when = "Start factory work" },
+        new { name = "spindle work selftest .", what = "Work queue API + UI contract self-test (buckets, assess, resume, origin guard).", when = "Verify Phase 4d" },
         new { name = "spindle agent . \"<task>\"", what = "Agent loop: model chooses MCP tools, harness executes with guards.", when = "Ask questions about a workspace" },
         new { name = "spindle repair <task-dir> [--yes]", what = "Build-break repair station; patch behind hash-bound approval, compiler verifies.", when = "Fix a broken C# project" },
         new { name = "spindle review <file.cs>", what = "Code-review station; severity-rubric findings.", when = "Review a file" },

@@ -26,10 +26,20 @@ font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-h
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
 th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
 a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var(--mono);color:var(--green)}
+.badge{margin-left:auto;background:var(--amber);color:#111;border-radius:99px;padding:0 8px;font-size:12px;font-weight:700}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);
+padding:9px 16px;border-radius:99px;cursor:pointer;font-size:14px}.tabs button[aria-selected="true"]{background:#1d2740;color:#fff}
+.ticket{cursor:pointer;margin-bottom:10px}.ticket:hover{border-color:var(--accent)}
+.ribbon{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.ribbon span{padding:6px 12px;border-radius:99px;font-size:13px;
+background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.ribbon span.done{background:#123324;color:#7fe0ae}.ribbon span.active{background:#1d2740;color:#fff;border-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px}.check input{width:auto}
+.state{font-family:var(--mono);font-size:12px}.ev{color:var(--muted);font-size:13px}
 </style></head><body>
 <aside><div class="logo">SpindleHarness</div><div class="sub">SLM Agent Harness · local qwen3:4b</div>
 <nav id="nav">
 <button data-v="dashboard" class="active">▦ Dashboard</button>
+<button data-v="work" data-testid="nav-work" aria-label="Work queue">▤ Work <span class="badge" id="work-badge" data-testid="work-badge" hidden>0</span></button>
 <button data-v="tasks">▶ Tasks</button>
 <button data-v="terminal">⌨ Terminal</button>
 <button data-v="results">☰ Results &amp; Traces</button>
@@ -58,6 +68,21 @@ the router decides local vs cloud; memory grounds answers in your docs.</p>
 <div class="card"><h3>Tool-call JSON</h3><div class="big ok" id="b-tool">…</div><div>schema-constrained</div></div>
 <div class="card"><h3>Agent loop</h3><div class="big">guarded</div><div>loop guard + schema force-final</div></div>
 </div><div class="card"><h3>Recent traces</h3><div id="dash-traces">loading…</div></div></section>
+
+
+<section id="work" class="view" aria-label="Work queue"><h1>Work</h1>
+<p class="hint">The factory queue over durable ticket work-orders. Work comes in, stations do it,
+you approve, it learns. <b>Needs me</b> waits on your judgement (plan approval, entry assessment,
+failed station); <b>Running</b> is executing; <b>Done</b> is verified complete — skipped stations
+show their evidence, never invisible. Same tickets as <span class="state">spindle ticket list .</span></p>
+<div class="tabs" role="tablist" aria-label="Work queue">
+<button role="tab" data-testid="work-tab-needs-me" aria-selected="true" onclick="workTab('needs-me',this)">Needs me</button>
+<button role="tab" data-testid="work-tab-running" aria-selected="false" onclick="workTab('running',this)">Running</button>
+<button role="tab" data-testid="work-tab-done" aria-selected="false" onclick="workTab('done',this)">Done</button>
+</div>
+<div id="work-list" data-testid="work-list" aria-live="polite">loading tickets…</div>
+<div id="work-detail" data-testid="work-detail"></div>
+</section>
 
 <section id="tasks" class="view"><h1>Tasks</h1><p class="hint">The model chooses MCP tools; the harness executes and traces every step.</p>
 <div class="card"><div class="row"><input id="task" value="What docs exist and what is the Phase 1 repair score?">
@@ -311,4 +336,80 @@ const _ragIndex=ragIndex;ragIndex=async()=>{await _ragIndex();loadMemory();};
 loadStatus();loadCfg();loadCatalog();loadMemory();
 
 
+
+// Phase 4d Work queue: derived view over /api/tickets. All ticket text is
+// rendered through esc(); selectors are the Playwright contract.
+let WORK={tickets:[],counts:{needsMe:0,running:0,done:0}},WORKTAB='needs-me',WORKSEL=null;
+async function loadWork(){try{WORK=await(await fetch('/api/tickets')).json();}catch(e){WORK={tickets:[],counts:{needsMe:0,running:0,done:0}};}
+ const b=$('work-badge');b.textContent=WORK.counts.needsMe;b.hidden=WORK.counts.needsMe===0;renderWork();}
+function workTab(tab,btn){WORKTAB=tab;document.querySelectorAll('.tabs [role="tab"]')
+ .forEach(x=>x.setAttribute('aria-selected',x===btn?'true':'false'));renderWork();}
+function renderWork(){const list=WORK.tickets.filter(t=>t.bucket===WORKTAB);
+ if(WORK.tickets.length===0){$('work-list').innerHTML=
+  `<div class="card" data-testid="work-empty"><h3>No tickets yet</h3>
+   <p class="hint" style="margin:0">Create your first durable work-order, then refresh this view:</p>
+   <div class="term" style="margin-top:10px">spindle ticket create . "Add retry to payment client" --risk medium</div></div>`;return;}
+ $('work-list').innerHTML=list.length?list.map(t=>
+  `<div class="card ticket" data-testid="work-ticket-${esc(t.id)}" role="button" tabindex="0"
+    aria-label="Ticket ${esc(t.id)}" onclick="showTicket('${esc(t.id)}')">
+   <div style="font-weight:600">${esc(t.goal)}</div>
+   <div class="ev"><span class="pill">${esc(t.riskTier)}</span>
+   entry ${esc(t.entryPoint??'(not assessed)')} · next <b>${esc(t.nextStation??'done')}</b> ·
+   ${t.stationsDone}/${t.stationsTotal} stations · budget ${t.budget.tokens} tokens / $${t.budget.costUsd} / ${t.budget.modelCalls} calls ·
+   updated ${esc(String(t.updatedAt).slice(0,19).replace('T',' '))}</div>
+   <div class="ev state">${esc(t.id)}</div></div>`).join('')
+  :`<div class="card"><p class="hint" style="margin:0">Nothing in this tab.</p></div>`;}
+async function showTicket(id){WORKSEL=id;
+ const d=await(await fetch('/api/tickets/'+encodeURIComponent(id))).json();
+ if(d.error){$('work-detail').innerHTML=`<div class="card">${esc(d.error)}</div>`;return;}
+ const t=d.ticket;
+ const ribbon=d.ribbon.map(r=>`<span class="${esc(r.state)}" title="${esc(r.stations.join(', '))}">${esc(r.stage)}</span>`).join('→');
+ const plan=t.stationPlan.map(s=>`<tr><td class="state">${esc(s.station)}</td>
+  <td class="state">${esc(s.state)}</td>
+  <td class="ev">${s.evidence.map(e=>esc(s.evidence.length?e:e)).join('<br>')}${s.skipJustification?'<br>'+esc(s.skipJustification):''}</td></tr>`).join('');
+ const decisions=t.decisions.length?t.decisions.map(x=>
+  `<div class="ev"><b>${esc(x.decision)}</b> — ${esc(x.rationale)} <span class="state">(${esc(x.actor)})</span></div>`).join('')
+  :'<div class="ev">No decisions recorded yet.</div>';
+ $('work-detail').innerHTML=`<div class="card"><h3>Ticket detail</h3>
+  <div style="font-weight:600">${esc(t.goal)}</div>
+  <div class="ev state">${esc(t.id)} · ${esc(t.riskTier)} · entry ${esc(t.entryPoint??'(not assessed)')} · next ${esc(d.nextStation??'done')} · bucket ${esc(d.bucket)}</div>
+  <div class="ribbon" data-testid="work-ribbon" aria-label="Story ribbon">${ribbon}</div>
+  <table><thead><tr><th>Station</th><th>State</th><th>Evidence</th></tr></thead><tbody>${plan}</tbody></table>
+  <h3 style="margin-top:16px">Decisions</h3>${decisions}
+  <h3 style="margin-top:16px">Entry assessment</h3>
+  <p class="hint" style="margin:0 0 8px">Deterministic: evidence you confirm, rules propose entry and skips.
+  Risk tier can block a skip; blocked skips are never applied.</p>
+  <label class="check"><input type="checkbox" id="ev-branch" data-testid="work-evidence-branch-diff"> Existing branch diff</label>
+  <label class="check"><input type="checkbox" id="ev-ci" data-testid="work-evidence-ci-green"> CI green on that diff</label>
+  <label class="check"><input type="checkbox" id="ev-spec" data-testid="work-evidence-approved-spec"> Approved spec on record</label>
+  <label class="check"><input type="checkbox" id="ev-trivial" data-testid="work-evidence-trivial"> Trivial scope</label>
+  <div class="row" style="margin-top:10px">
+   <button class="primary" data-testid="work-assess-preview" aria-label="Preview entry assessment" onclick="assessTicket(false)">Preview assessment</button>
+   <button class="primary" data-testid="work-assess-apply" aria-label="Apply entry assessment" onclick="assessTicket(true)">Apply assessment</button>
+   <button class="primary" data-testid="work-resume" aria-label="Resume report" onclick="resumeTicket()">Resume report</button>
+  </div>
+  <div class="term" id="work-action-out" style="margin-top:12px">Assess or resume from here — same engine as the CLI.</div></div>`;
+ $('work-detail').scrollIntoView({behavior:'smooth'});}
+async function assessTicket(apply){if(!WORKSEL)return;
+ const body={branchDiff:$('ev-branch').checked,ciGreen:$('ev-ci').checked,
+  approvedSpec:$('ev-spec').checked,trivial:$('ev-trivial').checked,apply};
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/assess',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+ $('work-action-out').textContent=r.error?('error: '+r.error):
+  `Proposed entry: ${r.entryStation} (${r.rationale})\n`+
+  r.skips.map(x=>`  skipped-verified ${x.station}: ${x.evidence}`).join('\n')+
+  (r.blockedSkips.length?'\n'+r.blockedSkips.map(x=>`  skip BLOCKED ${x.station}: ${x.reason}`).join('\n'):'')+
+  (r.applied?'\nApplied to ticket.':'\nPreview only — nothing changed.');
+ if(r.applied){await loadWork();await showTicket(WORKSEL);}}
+async function resumeTicket(){if(!WORKSEL)return;
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/resume',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+ $('work-action-out').textContent=r.error?('error: '+r.error):
+  `Resume ${r.ticketId}: next=${r.nextStation??'done'}`+
+  (r.interruptedMidStation?' (interrupted mid-station, re-enter idempotently)':'')+
+  `\nCompleted (verified, not repeated): ${r.completed.join(', ')||'none'}`+
+  `\nSkipped-verified: ${r.skippedVerified.join(', ')||'none'}`+
+  `\nBudget spent (cumulative): tokens=${r.budget.tokens} cost=$${r.budget.costUsd} calls=${r.budget.modelCalls}`;}
+document.querySelector('[data-testid="nav-work"]').addEventListener('click',loadWork);
+loadWork();
 </script></body></html>
