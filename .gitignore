@@ -11,6 +11,14 @@ __pycache__/
 *.safetensors
 models/
 checkpoints/
+lab/phase3/out/
+unsloth_compiled_cache/
+
+# Training data stays local (teacher lineage + size; publish via HF)
+lab/phase3/dataset/train-v2.jsonl
+
+# Run traces / eval scratch (results docs are committed, raw traces are not)
+lab/**/traces/
 
 # Local state
 *.db
@@ -18,5 +26,3 @@ checkpoints/
 .env
 .spindle/
 lab/phase3/.venv/
-lab/phase3/out/
-__pycache__/

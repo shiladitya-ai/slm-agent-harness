@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 1 || argsList[0] is not ("station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -22,7 +22,147 @@ if (argsList.Count < 1 || argsList[0] is not ("station" or "readiness" or "ticke
     Console.WriteLine("       spindle ticket selftest [workspace-root]");
     Console.WriteLine("       spindle station list|show <station-id> [--json]");
     Console.WriteLine("       spindle readiness <repo-path> [--json] | spindle readiness selftest");
+    Console.WriteLine("       spindle repo probe <owner/repo> [--provider github|azuredevops|local] [--json]");
+    Console.WriteLine("       spindle repo checks <owner/repo> <sha> [--provider ...] [--json]");
+    Console.WriteLine("       spindle repo pr-draft <owner/repo> --head <branch> --base <branch> --title <t> [--body-file <f>] [--head-sha <sha>] [--confirm <sha-prefix>] [--work-items 1,2]");
+    Console.WriteLine("       spindle repo selftest");
     return 2;
+}
+
+
+// Phase 4c repository providers: GitHub + Azure DevOps + Local behind
+// one contract. Draft-PR-only; pr-draft is a dry run until the human
+// confirms the exact head SHA prefix (hash-bound approval).
+if (argsList[0] == "repo")
+{
+    var jsonOut = argsList.Contains("--json");
+    string Opt(string name, string fallback)
+    {
+        var i = argsList.IndexOf(name);
+        return i >= 0 && i + 1 < argsList.Count ? argsList[i + 1] : fallback;
+    }
+    if (argsList.Count < 2) { Console.WriteLine("Usage: spindle repo probe|checks|pr-draft|selftest ..."); return 2; }
+    var sub = argsList[1];
+    if (sub == "selftest") return RepositorySelfTest.Run();
+    if (argsList.Count < 3) { Console.WriteLine("Missing <owner/repo> (azuredevops: <org/project/repo>, local: <path>)"); return 2; }
+    var address = argsList[2];
+    var providerName = Opt("--provider", "github").ToLowerInvariant();
+    IRepositoryProvider provider;
+    string owner, repoName;
+    switch (providerName)
+    {
+        case "github":
+        {
+            var parts = address.Split('/', 2);
+            if (parts.Length != 2) { Console.WriteLine("GitHub address must be <owner/repo>"); return 2; }
+            (owner, repoName) = (parts[0], parts[1]);
+            provider = new GitHubRepositoryProvider(Opt("--token-env", GitHubRepositoryProvider.DefaultTokenEnvVar));
+            break;
+        }
+        case "azuredevops":
+        case "azure":
+        case "vso":
+        {
+            var parts = address.Split('/', 3);
+            if (parts.Length != 3) { Console.WriteLine("Azure DevOps address must be <org/project/repo>"); return 2; }
+            owner = parts[0]; repoName = parts[2];
+            provider = new AzureDevOpsRepositoryProvider(parts[0], parts[1],
+                Opt("--token-env", AzureDevOpsRepositoryProvider.DefaultTokenEnvVar),
+                argsList.Contains("--entra") ? AzureAuthMode.EntraBearer : AzureAuthMode.PatBasic);
+            break;
+        }
+        case "local":
+            owner = "local"; repoName = Path.GetFileName(Path.GetFullPath(address).TrimEnd(Path.DirectorySeparatorChar));
+            provider = new LocalRepositoryProvider(address);
+            break;
+        default:
+            Console.WriteLine($"Unknown provider: {providerName} (github|azuredevops|local)");
+            return 2;
+    }
+    try
+    {
+        switch (sub)
+        {
+            case "probe":
+            {
+                var (caps, repo) = await provider.ProbeAsync(owner, repoName, CancellationToken.None);
+                Console.WriteLine(jsonOut
+                    ? JsonSerializer.Serialize(new { caps, repo }, TicketStore.JsonOptions)
+                    : $"{caps.Provider}: {repo.Owner}/{repo.Name} default={repo.DefaultBranch} private={repo.IsPrivate}\n" +
+                      $"  draftPR={caps.DraftPullRequests} checkRuns={caps.CheckRuns} statuses={caps.CommitStatuses} " +
+                      $"evidenceComments={caps.EvidenceComments} branchCreate={caps.BranchCreation}\n  {caps.Notes}" +
+                      (repo.HtmlUrl is null ? "" : $"\n  {repo.HtmlUrl}"));
+                return 0;
+            }
+            case "checks":
+            {
+                if (argsList.Count < 4) { Console.WriteLine("Missing <sha>"); return 2; }
+                var checks = await provider.ListChecksAsync(owner, repoName, argsList[3], CancellationToken.None);
+                Console.WriteLine(jsonOut
+                    ? JsonSerializer.Serialize(checks, TicketStore.JsonOptions)
+                    : checks.Count == 0
+                        ? "No CI evidence for this SHA (not green — no checks reported)."
+                        : string.Join("\n", checks.Select(c =>
+                            $"  {c.Name,-30} {c.Status} {c.Conclusion ?? ""}")));
+                return 0;
+            }
+            case "pr-draft":
+            {
+                var head = Opt("--head", "");
+                var baseRef = Opt("--base", "main");
+                var title = Opt("--title", "");
+                if (head.Length == 0 || title.Length == 0)
+                { Console.WriteLine("pr-draft needs --head <branch> --title <title>"); return 2; }
+                var bodyFile = Opt("--body-file", "");
+                var body = bodyFile.Length > 0 ? File.ReadAllText(bodyFile) : Opt("--body", "");
+                var headSha = Opt("--head-sha", "");
+                var confirm = Opt("--confirm", "");
+                // Dry run first, always: exact payload, nothing sent.
+                Console.WriteLine(DraftPrGuard.BuildPayloadJson(owner, repoName, head, baseRef, title, body));
+                if (confirm.Length == 0)
+                {
+                    Console.WriteLine("DRY RUN: nothing sent. Re-run with --head-sha <sha> --confirm <sha-prefix> to create the draft PR.");
+                    return 0;
+                }
+                if (headSha.Length == 0)
+                { Console.WriteLine("--confirm requires --head-sha <full sha> (git rev-parse HEAD). Nothing sent."); return 2; }
+                DraftPrGuard.ValidateConfirm(headSha, confirm);
+                // Bind confirm to the remote branch, not just the
+                // caller-supplied SHA: if the branch moved since the
+                // dry run, refuse before creating anything.
+                var remoteHead = await provider.GetBranchAsync(owner, repoName, head, CancellationToken.None);
+                if (!string.Equals(remoteHead.Sha, headSha, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine($"Remote head of '{head}' is {remoteHead.Sha}, not confirmed {headSha}. Branch moved since dry run; nothing sent. Re-run dry run and confirm the new SHA.");
+                    return 2;
+                }
+                PullRequestInfo pr;
+                if (provider is AzureDevOpsRepositoryProvider az)
+                {
+                    var workItems = Opt("--work-items", "")
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => int.Parse(x.Trim())).ToList();
+                    pr = await az.CreateDraftPullRequestAsync(owner, repoName, head, baseRef, title, body, workItems, CancellationToken.None);
+                }
+                else
+                {
+                    pr = await provider.CreateDraftPullRequestAsync(owner, repoName, head, baseRef, title, body, CancellationToken.None);
+                }
+                Console.WriteLine(jsonOut
+                    ? JsonSerializer.Serialize(pr, TicketStore.JsonOptions)
+                    : $"Draft PR #{pr.Number} created: {pr.HeadRef} -> {pr.BaseRef} draft={pr.Draft}\n  {pr.HtmlUrl}");
+                return 0;
+            }
+            default:
+                Console.WriteLine($"Unknown repo command: {sub}");
+                return 2;
+        }
+    }
+    catch (RepositoryProviderException ex)
+    {
+        Console.WriteLine($"[{ex.Kind}] {ex.Message}");
+        return 1;
+    }
 }
 
 // Phase 4b station catalog + readiness station: deterministic, no model.
