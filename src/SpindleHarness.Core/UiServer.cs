@@ -5,8 +5,8 @@ using System.Text.Json;
 
 namespace SpindleHarness.Core;
 
-/// Interface v1: market-standard dashboard (sidebar, Dashboard / Tasks /
-/// Terminal / Results / Memory / Stations views) served by the harness.
+/// Control plane with story navigation (Phase 4e): Home / Work / Factory /
+/// Brain / Connect, detail behind the story item that owns it.
 /// Page lives in ui/index.html (editable, hot-reloaded per request);
 /// APIs are the contract the React control plane will consume later.
 /// Terminal is a whitelist of harness commands, never arbitrary shell.
@@ -49,11 +49,11 @@ public static class UiServer
             case "/api/status":
                 await JsonAsync(ctx, new
                 {
-                    baselines = new { repair = "45/50", review = "5/10", toolJson = "3/3" },
+                    baselines = new { repair = "50/50", review = "9/10", toolJson = "3/3" },
                     stations = new[]
                     {
-                        new { name = "Build-break repair", detail = "Patch behind hash-bound approval; dotnet build verifies.", state = "45/50" },
-                        new { name = "Code review", detail = "Severity-rubric findings, schema-constrained.", state = "5/10" },
+                        new { name = "Build-break repair", detail = "Patch behind hash-bound approval; dotnet build verifies.", state = "50/50 tuned" },
+                        new { name = "Code review", detail = "Severity-rubric findings, schema-constrained.", state = "9/10 tuned" },
                         new { name = "Agent loop", detail = "Model chooses MCP tools; loop guard + force-final.", state = "guarded" },
                         new { name = "Memory / RAG", detail = "Embeddings + cosine search over docs.", state = "v0" },
                     },
@@ -133,6 +133,15 @@ public static class UiServer
                 var file = Path.Combine(workspace, ".spindle", name);
                 var lines = File.Exists(file) ? await File.ReadAllLinesAsync(file, ct) : ["trace not found"];
                 await JsonAsync(ctx, new { lines });
+                break;
+            case "/api/home" when ctx.Request.HttpMethod == "GET":
+                await JsonAsync(ctx, StorySummary.Home(workspace));
+                break;
+            case "/api/stations" when ctx.Request.HttpMethod == "GET":
+                await JsonAsync(ctx, StorySummary.Stations());
+                break;
+            case "/api/connect" when ctx.Request.HttpMethod == "GET":
+                await JsonAsync(ctx, StorySummary.Connect(workspace));
                 break;
             case "/api/tickets" when ctx.Request.HttpMethod == "GET":
                 await JsonAsync(ctx, WorkQueue.List(workspace));
@@ -226,7 +235,7 @@ public static class UiServer
 
     private static readonly object[] Commands =
     [
-        new { name = "spindle ui .", what = "This control plane (dashboard, work queue, tasks, terminal, MCP, models, memory).", when = "Daily driver" },
+        new { name = "spindle ui .", what = "This control plane (Home / Work / Factory / Brain / Connect story navigation).", when = "Daily driver" },
         new { name = "spindle ticket create . \"<goal>\" --risk medium", what = "Durable ticket work-order; appears in the Work queue (Needs me / Running / Done).", when = "Start factory work" },
         new { name = "spindle work selftest .", what = "Work queue API + UI contract self-test (buckets, assess, resume, origin guard).", when = "Verify Phase 4d" },
         new { name = "spindle agent . \"<task>\"", what = "Agent loop: model chooses MCP tools, harness executes with guards.", when = "Ask questions about a workspace" },

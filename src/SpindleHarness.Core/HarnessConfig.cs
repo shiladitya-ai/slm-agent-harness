@@ -8,7 +8,8 @@ namespace SpindleHarness.Core;
 /// environment-variable NAME, resolved at call time).
 public sealed class HarnessConfig
 {
-    public string LocalModel { get; set; } = "qwen3:4b";
+    /// Phase 3 gate passed 2026-12-28: tuned model is the Brain default.
+    public string LocalModel { get; set; } = StorySummary.DefaultLocalModel;
     public string OllamaUrl { get; set; } = "http://localhost:11434";
     public int ContextTokens { get; set; } = 16384;
     public string EmbedModel { get; set; } = "nomic-embed-text";

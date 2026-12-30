@@ -105,6 +105,32 @@ public static class WorkQueueSelfTest
                 UiServer.IsPostAllowed("http://localhost:5080", "application/json; charset=utf-8", 5080));
             Check("origin: no-Origin JSON POST allowed (CLI/curl)",
                 UiServer.IsPostAllowed(null, "application/json", 5080));
+
+            // Phase 4e story summaries over the same temp store.
+            var home = Json(StorySummary.Home(tmp));
+            Check("home: needs-me count + list from tickets",
+                home.GetProperty("needsMeCount").GetInt32() == 3 &&
+                home.GetProperty("needsMe").GetArrayLength() == 3);
+            Check("home: one next step names a waiting ticket",
+                home.GetProperty("nextStep").GetString()!.Contains("Open Work"));
+            Check("home: readiness + stations built reported",
+                home.GetProperty("readiness").TryGetProperty("score", out _) &&
+                home.GetProperty("stationsBuilt").GetInt32() >= 4 &&
+                home.GetProperty("stationsTotal").GetInt32() == 14);
+            Check("brain: default model is tuned spindle-qwen3-4b",
+                StorySummary.DefaultLocalModel == "spindle-qwen3-4b" &&
+                new HarnessConfig().LocalModel == "spindle-qwen3-4b" &&
+                home.GetProperty("setup").GetProperty("defaultLocalModel").GetString() == "spindle-qwen3-4b");
+            var stations = Json(StorySummary.Stations());
+            Check("factory: 14 stations, built carry scores",
+                stations.GetProperty("stations").GetArrayLength() == 14 &&
+                stations.GetProperty("stations").EnumerateArray()
+                    .Where(x => x.GetProperty("built").GetBoolean())
+                    .All(x => x.GetProperty("measuredScore").ValueKind != JsonValueKind.Null));
+            var connect = Json(StorySummary.Connect(tmp));
+            Check("connect: categories + honest degraded count",
+                connect.GetProperty("categories").GetArrayLength() == 5 &&
+                connect.GetProperty("degradedCount").GetInt32() > 0);
         }
         finally
         {
@@ -131,6 +157,33 @@ public static class WorkQueueSelfTest
             html.Contains("spindle ticket create ."));
         Check("ui: story ribbon rendered from API stages",
             html.Contains("d.ribbon.map") && html.Contains("work-ribbon"));
+
+        // Phase 4e: exactly five story items, no lost views, two badges.
+        Check("ui: exactly 5 story nav items",
+            System.Text.RegularExpressions.Regex.Matches(html, "<button data-v=").Count == 5);
+        foreach (var testid in new[]
+                 {
+                     "nav-home", "nav-factory", "nav-brain", "nav-connect",
+                     "connect-badge", "footer-palette", "footer-terminal",
+                     "footer-settings", "health-dot", "palette", "palette-input",
+                     "home-needs-count", "home-readiness", "home-next-step",
+                     "home-setup", "factory-line", "connect-list",
+                     "factory-tab-stations", "factory-tab-tasks", "factory-tab-terminal",
+                     "factory-tab-results", "factory-tab-commands", "factory-tab-requirements",
+                     "brain-tab-models", "brain-tab-routing", "brain-tab-memory",
+                     "brain-tab-evals", "connect-tab-providers", "connect-tab-mcp",
+                     "panel-stations", "panel-tasks", "panel-terminal", "panel-results",
+                     "panel-commands", "panel-requirements", "panel-brain-models",
+                     "panel-brain-routing", "panel-brain-memory", "panel-brain-evals",
+                     "panel-connect-providers", "panel-connect-mcp",
+                 })
+            Check($"ui: data-testid {testid}", html.Contains($"data-testid=\"{testid}\""));
+        Check("ui: only two badges (work + connect)",
+            System.Text.RegularExpressions.Regex.Matches(html, "class=\"badge\"").Count == 2);
+        Check("ui: header model label is spindle-qwen3-4b",
+            html.Contains("SLM Agent Harness · local spindle-qwen3-4b"));
+        Check("ui: Ctrl+K palette wired",
+            html.Contains("openPalette") && html.Contains("ctrlKey"));
 
         var failedCount = 0;
         foreach (var (name, ok) in checks)

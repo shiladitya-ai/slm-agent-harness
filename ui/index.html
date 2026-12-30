@@ -35,41 +35,71 @@ background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
 .ribbon span.done{background:#123324;color:#7fe0ae}.ribbon span.active{background:#1d2740;color:#fff;border-color:var(--accent)}
 .check{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px}.check input{width:auto}
 .state{font-family:var(--mono);font-size:12px}.ev{color:var(--muted);font-size:13px}
+.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.subtabs button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);padding:8px 14px;border-radius:99px;cursor:pointer;font-size:13px}
+.subtabs button[aria-selected="true"]{background:#1d2740;color:#fff}
+.subview{display:none}.subview.active{display:block}
+.line{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch;margin-bottom:16px}
+.station{flex:1 1 120px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.station.built{border-color:#1f4d36}.station .nm{font-weight:600;font-size:14px}
+.arrow{align-self:center;color:var(--muted)}
+footer.navfoot{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px}
+footer.navfoot button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13px}
+footer.navfoot button:hover{background:var(--panel2);color:var(--text)}
+.dot{width:9px;height:9px;border-radius:99px;background:var(--green);display:inline-block}
+.dot.degraded{background:var(--amber)}
+#palette{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding-top:12vh;z-index:50}
+#palette.open{display:flex}.pal{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(480px,92vw);padding:14px}
+.pal button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:10px;border-radius:9px;cursor:pointer;font-size:14px}
+.pal button:hover{background:var(--panel2)}.pal .cli{color:var(--muted);font-family:var(--mono);font-size:12px}
 </style></head><body>
-<aside><div class="logo">SpindleHarness</div><div class="sub">SLM Agent Harness · local qwen3:4b</div>
-<nav id="nav">
-<button data-v="dashboard" class="active">▦ Dashboard</button>
+<aside><div class="logo">SpindleHarness</div><div class="sub">SLM Agent Harness · local spindle-qwen3-4b</div>
+<nav id="nav" aria-label="Story navigation">
+<button data-v="home" data-testid="nav-home" aria-label="Home" class="active">⌂ Home</button>
 <button data-v="work" data-testid="nav-work" aria-label="Work queue">▤ Work <span class="badge" id="work-badge" data-testid="work-badge" hidden>0</span></button>
-<button data-v="tasks">▶ Tasks</button>
-<button data-v="terminal">⌨ Terminal</button>
-<button data-v="results">☰ Results &amp; Traces</button>
-<button data-v="memory">◎ Memory Management</button>
-<button data-v="stations">⚙ Stations</button>
-<button data-v="commands">⌘ Commands</button>
-<button data-v="mcp">⛓ MCP Servers</button>
-<button data-v="models">◈ Models &amp; Routing</button>
-<button data-v="capability">★ SLM Capability</button>
-<button data-v="requirements">☑ Market Requirements</button>
-</nav><div style="flex:1"></div><div class="sub">Agents propose,<br>deterministic systems decide.</div></aside>
+<button data-v="factory" data-testid="nav-factory" aria-label="Factory">⚙ Factory</button>
+<button data-v="brain" data-testid="nav-brain" aria-label="Brain">◈ Brain</button>
+<button data-v="connect" data-testid="nav-connect" aria-label="Connect">⛓ Connect <span class="badge" id="connect-badge" data-testid="connect-badge" hidden>0</span></button>
+</nav><div style="flex:1"></div>
+<footer class="navfoot">
+<button data-testid="footer-palette" aria-label="Command palette" onclick="openPalette()">⌘ Ctrl+K palette</button>
+<button data-testid="footer-terminal" aria-label="Terminal" onclick="jumpTo('factory','panel-terminal')">⌨ Terminal</button>
+<button data-testid="footer-settings" aria-label="Settings" onclick="jumpTo('brain','panel-brain-routing')">⚙ Settings</button>
+<div class="sub" style="padding:4px 10px"><span class="dot" id="health-dot" data-testid="health-dot"></span> <span id="health-text">local · deterministic verifiers decide</span></div>
+</footer></aside>
+<div id="palette" data-testid="palette" role="dialog" aria-label="Command palette">
+<div class="pal"><input id="pal-q" data-testid="palette-input" placeholder="Jump to… (Esc closes)" aria-label="Jump to">
+<div id="pal-list" style="margin-top:10px"></div></div></div>
 <main>
-<section id="dashboard" class="view active"><h1>Dashboard</h1>
+<section id="home" class="view active" aria-label="Home"><h1>Home</h1>
+<p class="hint">Work comes in → the factory does it → you approve → it learns. This page answers
+three questions: what needs you now, is the factory healthy, and what is the one next step.</p>
+<div class="grid">
+<div class="card"><h3>Needs you</h3><div class="big warn" id="home-needs" data-testid="home-needs-count">…</div>
+<div id="home-needs-list" data-testid="home-needs-list">loading…</div></div>
+<div class="card"><h3>Factory health</h3><div class="big" id="home-readiness" data-testid="home-readiness">…</div>
+<div id="home-health" data-testid="home-health">readiness of this repo · stations built</div></div>
+<div class="card"><h3>Brain (local SLM)</h3><div class="big ok" id="home-model" data-testid="home-model">spindle-qwen3-4b</div>
+<div>repair 50/50 · review 9/10 · injection 2/2 (held-out gates)</div></div>
+<div class="card"><h3>Setup</h3><div id="home-setup" data-testid="home-setup">checking config…</div></div>
+</div>
+<div class="card" style="margin-bottom:18px"><h3>One next step</h3>
+<p id="home-next" data-testid="home-next-step" style="margin:0;line-height:1.6">loading…</p></div>
+
 <div class="card"><h3>What is this?</h3><p style="margin:0;line-height:1.6">
-<b>SpindleHarness</b> is a local-first agent harness around your own SLM (<b>qwen3:4b</b> on your RTX 5060,
-fine-tuned in Phase 3 as a principal-expert). The model <b>proposes</b> — patches, findings, tool calls —
+<b>SpindleHarness</b> is a local-first agent harness around your own SLM (<b>spindle-qwen3-4b</b> on your RTX 5060 —
+an advanced-level software engineering expert, fine-tuned in Phase 3, gate passed). The model <b>proposes</b> — patches, findings, tool calls —
 and deterministic systems <b>decide</b>: compiler verifies repairs, schemas constrain outputs, policy and
 hash-bound approvals gate writes, every run is traced. Stations do one job each; MCP connects tools;
 the router decides local vs cloud; memory grounds answers in your docs.</p>
 <p style="margin:10px 0 0"><span class="pill">Phase 0 baseline ✓</span><span class="pill">Phase 1 repair ✓</span>
-<span class="pill">Phase 2 review+MCP+memory+UI</span><span class="pill">Phase 3 fine-tune SLM</span><span class="pill">Phase 4 factory</span></p></div>
-<p class="hint">Measured baselines — the Phase 3 fine-tune must beat these.</p>
+<span class="pill">Phase 2 review+MCP+memory ✓</span><span class="pill">Phase 3 fine-tune gate ✓</span><span class="pill">Phase 4 factory</span></p></div>
+<p class="hint">Measured gate scores — tuned model vs untuned qwen3:4b baseline (repair 45/50, review 5/10).</p>
 <div class="grid">
-<div class="card"><h3>Build-break repair</h3><div class="big ok" id="b-repair">…</div><div>50 golden tasks, compiler-verified</div></div>
-<div class="card"><h3>Code review recall</h3><div class="big warn" id="b-review">…</div><div>10 seeded defects</div></div>
+<div class="card"><h3>Build-break repair</h3><div class="big ok" id="b-repair">…</div><div>50 held-out golden tasks, compiler-verified</div></div>
+<div class="card"><h3>Code review recall</h3><div class="big warn" id="b-review">…</div><div>10 held-out seeded defects</div></div>
 <div class="card"><h3>Tool-call JSON</h3><div class="big ok" id="b-tool">…</div><div>schema-constrained</div></div>
 <div class="card"><h3>Agent loop</h3><div class="big">guarded</div><div>loop guard + schema force-final</div></div>
 </div><div class="card"><h3>Recent traces</h3><div id="dash-traces">loading…</div></div></section>
-
-
 <section id="work" class="view" aria-label="Work queue"><h1>Work</h1>
 <p class="hint">The factory queue over durable ticket work-orders. Work comes in, stations do it,
 you approve, it learns. <b>Needs me</b> waits on your judgement (plan approval, entry assessment,
@@ -83,66 +113,67 @@ show their evidence, never invisible. Same tickets as <span class="state">spindl
 <div id="work-list" data-testid="work-list" aria-live="polite">loading tickets…</div>
 <div id="work-detail" data-testid="work-detail"></div>
 </section>
-
-<section id="tasks" class="view"><h1>Tasks</h1><p class="hint">The model chooses MCP tools; the harness executes and traces every step.</p>
+<section id="factory" class="view" aria-label="Factory"><h1>Factory</h1>
+<p class="hint">The production line: small stations, narrow contracts, deterministic verifiers.
+A station without a measurable gate never runs autonomously; autonomy ceiling is draft-PR-only
+until a station holds its gate 50 consecutive runs. Built stations carry measured scores;
+candidates are honest plans, not capability.</p>
+<div class="line" id="factory-line" data-testid="factory-line">loading stations…</div>
+<div class="subtabs" role="tablist" aria-label="factory sections"><button role="tab" data-testid="factory-tab-stations" aria-selected="true" onclick="showSub('factory','panel-stations',this)">Stations</button><button role="tab" data-testid="factory-tab-tasks" aria-selected="false" onclick="showSub('factory','panel-tasks',this)">Tasks</button><button role="tab" data-testid="factory-tab-terminal" aria-selected="false" onclick="showSub('factory','panel-terminal',this)">Terminal</button><button role="tab" data-testid="factory-tab-results" aria-selected="false" onclick="showSub('factory','panel-results',this)">Results & Traces</button><button role="tab" data-testid="factory-tab-commands" aria-selected="false" onclick="showSub('factory','panel-commands',this)">Commands</button><button role="tab" data-testid="factory-tab-requirements" aria-selected="false" onclick="showSub('factory','panel-requirements',this)">Market Requirements</button></div>
+<div id="panel-stations" class="subview active" data-testid="panel-stations"><p class="hint">Small stations, narrow contracts, deterministic verifiers.</p>
+<div class="grid" id="station-grid"></div></div>
+<div id="panel-tasks" class="subview" data-testid="panel-tasks"><p class="hint">The model chooses MCP tools; the harness executes and traces every step.</p>
 <div class="card"><div class="row"><input id="task" value="What docs exist and what is the Phase 1 repair score?">
 <button class="primary" id="run" onclick="runTask()">Run task</button></div>
 <p><span class="pill">read_file</span><span class="pill">list_dir</span><span class="pill">run_build</span>
 <span class="pill">max 8 steps</span><span class="pill">workspace-jailed</span></p>
-<div class="term" id="task-out">Result will appear here.</div></div></section>
-
-<section id="terminal" class="view"><h1>Terminal</h1><p class="hint">Whitelisted harness commands only — no arbitrary shell.</p>
+<div class="term" id="task-out">Result will appear here.</div></div></div>
+<div id="panel-terminal" class="subview" data-testid="panel-terminal"><p class="hint">Whitelisted harness commands only — no arbitrary shell.</p>
 <div class="card"><div class="row"><select id="cmd" style="flex:1">
 <option value="status">status — baselines &amp; traces</option>
 <option value="build">build — dotnet build CLI</option>
 <option value="mcp-list">mcp-list — list MCP tools</option>
 <option value="rag-index">rag-index — index docs into memory</option>
 </select><button class="primary" onclick="runCmd()">Execute</button></div>
-<div class="term" id="term-out" style="margin-top:14px">$ ready</div></div></section>
-
-<section id="results" class="view"><h1>Results &amp; Traces</h1><p class="hint">Every run is replayable from its JSONL trace.</p>
+<div class="term" id="term-out" style="margin-top:14px">$ ready</div></div></div>
+<div id="panel-results" class="subview" data-testid="panel-results"><p class="hint">Every run is replayable from its JSONL trace.</p>
 <div class="card"><table><thead><tr><th>Trace</th><th></th></tr></thead><tbody id="trace-rows"></tbody></table></div>
-<div class="term" id="trace-out" style="margin-top:14px">Select a trace to inspect.</div></section>
-
-<section id="memory" class="view"><h1>Memory Management</h1>
-<p class="hint">Four memory types, one place. Semantic memory grounds answers in your docs;
-episodic memory is every traced run; working memory is the current task context;
-procedural memory is stations, prompts, and policy.</p>
-<div class="grid">
-<div class="card"><h3>Semantic (RAG)</h3><div class="big" id="mem-chunks">…</div><div id="mem-state">checking index…</div></div>
-<div class="card"><h3>Episodic (traces)</h3><div class="big" id="mem-traces">…</div><div>JSONL runs in .spindle — Phase 3 training data</div></div>
-<div class="card"><h3>Working</h3><div class="big">16K</div><div>context window per task, budget-capped</div></div>
-<div class="card"><h3>Procedural</h3><div class="big">4</div><div>stations + schemas + policy in code/config</div></div>
-</div>
-<div class="card"><h3>Semantic index</h3>
-<p class="hint" id="mem-meta">Store: .spindle/memory-index.json · embeddings via Ollama · cosine search.
-Qdrant/SQLite replace the store later behind the same interface.</p>
-<div class="row"><button class="primary" onclick="ragIndex()">Index / re-index docs</button>
-<button class="primary" style="background:#8a3b3b" onclick="memClear()">Clear index</button></div>
-<div id="mem-sources" style="margin-top:12px"></div></div>
-<div class="card"><h3>Search memory</h3><div class="row"><input id="q" value="what is the phase 1 repair score">
-<button class="primary" onclick="rag()">Search</button></div>
-<div id="rag-out" style="margin-top:14px">Index first, then search.</div></div></section>
-
-<section id="stations" class="view"><h1>Stations</h1><p class="hint">Small stations, narrow contracts, deterministic verifiers.</p>
-<div class="grid" id="station-grid"></div></section>
-
-<section id="commands" class="view"><h1>Commands</h1><p class="hint">Everything the harness can do from the CLI — same engine as this UI.</p>
-<div class="card"><table><thead><tr><th>Command</th><th>What it does</th><th>When</th></tr></thead><tbody id="cmd-rows"></tbody></table></div></section>
-
-<section id="mcp" class="view"><h1>MCP Servers</h1>
-<p class="hint">MCP (Model Context Protocol) is how tools plug in. A server exposes tools over stdio JSON-RPC;
-the harness client connects, lists tools, and the model calls them. Register servers in config, test the
-connection here, and marketplace servers install via npx/uvx.</p>
-<div class="card"><h3>Test a connection</h3><div class="row">
-<input id="mcp-cmd" value="npx" style="max-width:140px"><input id="mcp-args" value="-y @modelcontextprotocol/server-filesystem .">
-<button class="primary" onclick="mcpTest()">Connect &amp; list tools</button></div>
-<div class="term" id="mcp-out" style="margin-top:14px">Tools will appear here.</div></div>
-<div class="card"><h3>Marketplace (well-known servers)</h3>
-<table><thead><tr><th>Server</th><th>What</th><th>Command</th><th></th></tr></thead><tbody id="mkt-rows"></tbody></table></div></section>
-
-<section id="models" class="view"><h1>Models &amp; Routing</h1>
-<p class="hint">SLM configuration and the local/cloud router — one control plane, saved to .spindle/config.json.
+<div class="term" id="trace-out" style="margin-top:14px">Select a trace to inspect.</div></div>
+<div id="panel-commands" class="subview" data-testid="panel-commands"><p class="hint">Everything the harness can do from the CLI — same engine as this UI.</p>
+<div class="card"><table><thead><tr><th>Command</th><th>What it does</th><th>When</th></tr></thead><tbody id="cmd-rows"></tbody></table></div></div>
+<div id="panel-requirements" class="subview" data-testid="panel-requirements">
+<p class="hint">What market-standard agentic harnesses / software factories require — and where SpindleHarness stands.
+Full analysis: docs/market-requirements-and-slm-capability.md</p>
+<div class="card"><table><thead><tr><th>Capability</th><th>Market standard</th><th>SpindleHarness</th></tr></thead><tbody>
+<tr><td>Agent loop + MCP tools</td><td>plan/act/observe</td><td>✅ loop, client+server, guards</td></tr>
+<tr><td>Verification gates</td><td>compile/test/scan/eval, cheapest-first</td><td>✅ build verifier · ⚠️ scan partial</td></tr>
+<tr><td>Evals</td><td>task suites, regression gate</td><td>✅ 50/50 · 9/10 · injection 2/2</td></tr>
+<tr><td>Approvals / policy</td><td>permission modes, audit</td><td>✅ hash-bound approval, traces</td></tr>
+<tr><td>Memory / code index</td><td>embeddings + symbols + grep</td><td>⚠️ doc RAG v0</td></tr>
+<tr><td>Sandbox</td><td>container / microVM, no secrets</td><td>⚠️ workspace jail only</td></tr>
+<tr><td>Model routing</td><td>local/cloud, cost budgets</td><td>✅ router modes + config</td></tr>
+<tr><td>Streaming / steer / stop</td><td>live progress</td><td>❌ next UI upgrade</td></tr>
+<tr><td>Multi-agent roles</td><td>planner→builder→reviewer→verifier</td><td>❌ Phase 4</td></tr>
+<tr><td>PR / CI integration</td><td>branch + PR + evidence</td><td>✅ GitHub + Azure DevOps draft-PR adapters</td></tr>
+<tr><td>Own fine-tuned SLM</td><td>rare differentiator</td><td>✅ gate passed 50/50 · 9/10 · 2/2</td></tr>
+</tbody></table></div></div>
+</section>
+<section id="brain" class="view" aria-label="Brain"><h1>Brain</h1>
+<p class="hint">Local SLM + cloud models behind one router. The model proposes; deterministic
+verifiers decide. Routing, memory, and evals live here — measured, not marketed.</p>
+<div class="subtabs" role="tablist" aria-label="brain sections"><button role="tab" data-testid="brain-tab-models" aria-selected="true" onclick="showSub('brain','panel-brain-models',this)">Models</button><button role="tab" data-testid="brain-tab-routing" aria-selected="false" onclick="showSub('brain','panel-brain-routing',this)">Routing</button><button role="tab" data-testid="brain-tab-memory" aria-selected="false" onclick="showSub('brain','panel-brain-memory',this)">Memory</button><button role="tab" data-testid="brain-tab-evals" aria-selected="false" onclick="showSub('brain','panel-brain-evals',this)">Evals & Gates</button></div>
+<div id="panel-brain-models" class="subview active" data-testid="panel-brain-models"><div class="card"><h3>Default local model</h3>
+<p style="margin:0;line-height:1.6"><b>spindle-qwen3-4b</b> — advanced-level software engineering
+expert for coding, code review, architecture, and tool use. QLoRA fine-tune of Qwen3-4B-Instruct-2507,
+Q4_K_M GGUF (2.5 GB), served locally by Ollama / llama.cpp in 8 GB VRAM.
+Held-out gates: repair <b>50/50</b> [baseline 45/50] · review <b>9/10</b> [5/10] ·
+prompt-injection <b>2/2</b> · retrieval <b>10/10</b>.</p>
+<p class="hint" style="margin:10px 0 0">Baseline <span class="state">qwen3:4b</span> stays available for
+comparison and shadow routing. Cloud models are inference/judge/shadow only — never teachers for the
+publishable model (license-clean teacher rule).</p>
+<div id="brain-configured" data-testid="brain-configured" class="ev" style="margin-top:10px">checking configured model…</div></div></div>
+<div id="panel-brain-routing" class="subview" data-testid="panel-brain-routing">
+<p class="hint">Routing configuration: which model answers, local vs cloud — one control plane, saved to .spindle/config.json.
 Cloud keys are never stored: only the environment-variable name.</p>
 <div class="card"><h3>Local SLM</h3>
 <label>Model</label><input id="cfg-localModel">
@@ -162,42 +193,62 @@ Cloud keys are never stored: only the environment-variable name.</p>
 <label>API key environment variable</label><input id="cfg-cloudKeyEnv">
 <p class="hint">Set it in PowerShell: $env:OPENAI_API_KEY = "…" before starting the UI.</p></div>
 <button class="primary" onclick="saveCfg()">Save configuration</button>
-<div class="term" id="cfg-out" style="margin-top:14px">Loading current config…</div></section>
-
-<section id="capability" class="view"><h1>SLM Capability</h1>
-<p class="hint">qwen3:4b base model on your RTX 5060 8GB — measured, not marketed. Phase 3 fine-tune must beat every bar.</p>
+<div class="term" id="cfg-out" style="margin-top:14px">Loading current config…</div></div>
+<div id="panel-brain-memory" class="subview" data-testid="panel-brain-memory">
+<p class="hint">Four memory types, one place. Semantic memory grounds answers in your docs;
+episodic memory is every traced run; working memory is the current task context;
+procedural memory is stations, prompts, and policy.</p>
+<div class="grid">
+<div class="card"><h3>Semantic (RAG)</h3><div class="big" id="mem-chunks">…</div><div id="mem-state">checking index…</div></div>
+<div class="card"><h3>Episodic (traces)</h3><div class="big" id="mem-traces">…</div><div>JSONL runs in .spindle — Phase 3 training data</div></div>
+<div class="card"><h3>Working</h3><div class="big">16K</div><div>context window per task, budget-capped</div></div>
+<div class="card"><h3>Procedural</h3><div class="big">4</div><div>stations + schemas + policy in code/config</div></div>
+</div>
+<div class="card"><h3>Semantic index</h3>
+<p class="hint" id="mem-meta">Store: .spindle/memory-index.json · embeddings via Ollama · cosine search.
+Qdrant/SQLite replace the store later behind the same interface.</p>
+<div class="row"><button class="primary" onclick="ragIndex()">Index / re-index docs</button>
+<button class="primary" style="background:#8a3b3b" onclick="memClear()">Clear index</button></div>
+<div id="mem-sources" style="margin-top:12px"></div></div>
+<div class="card"><h3>Search memory</h3><div class="row"><input id="q" value="what is the phase 1 repair score">
+<button class="primary" onclick="rag()">Search</button></div>
+<div id="rag-out" style="margin-top:14px">Index first, then search.</div></div></div>
+<div id="panel-brain-evals" class="subview" data-testid="panel-brain-evals">
+<p class="hint">spindle-qwen3-4b on your RTX 5060 8GB — measured, not marketed. Phase 3 gate passed 2026-12-28; baseline qwen3:4b in brackets.</p>
 <div class="grid">
 <div class="card"><h3>Speed</h3><div class="big">76–89</div>tok/s · TTFT ~2.1s · 16K ctx in 5.0GB VRAM</div>
-<div class="card"><h3>Repair</h3><div class="big ok">45/50</div>compiler-verified · blind spot: string interpolation 0/5</div>
-<div class="card"><h3>Review</h3><div class="big warn">5/10</div>security+performance yes · concurrency no</div>
+<div class="card"><h3>Repair</h3><div class="big ok">50/50</div>compiler-verified [baseline 45/50] · string interpolation 5/5 [was 0/5]</div>
+<div class="card"><h3>Review</h3><div class="big ok">9/10</div>[baseline 5/10] · concurrency 2/2 [was 0/2] · miss: n-plus-one</div>
 <div class="card"><h3>Tool use</h3><div class="big ok">3/3</div>schema JSON · loop needs harness guards to stop</div>
 </div>
 <div class="card"><h3>Capability by station</h3><table>
-<thead><tr><th>Station</th><th>Base SLM today</th><th>Fine-tune target</th></tr></thead><tbody>
-<tr><td>Build-break repair</td><td>90% — strong</td><td>≥95%, fix interpolation</td></tr>
-<tr><td>Code review</td><td>50% — pattern defects only</td><td>concurrency + reliability judgment</td></tr>
+<thead><tr><th>Station</th><th>Tuned SLM (gate)</th><th>Next target</th></tr></thead><tbody>
+<tr><td>Build-break repair</td><td>100% held-out</td><td>broader languages, same discipline</td></tr>
+<tr><td>Code review</td><td>90% seeded defects</td><td>n-plus-one class, architecture review</td></tr>
 <tr><td>Tool calling</td><td>valid JSON, weak exploration</td><td>path discovery, stop judgment</td></tr>
 <tr><td>Architecture/ADR</td><td>unmeasured</td><td>tradeoff + failure-mode rubric</td></tr>
 </tbody></table>
 <p class="hint" style="margin-top:12px">Verdict: strong narrow-station worker, weak autonomous judge.
-Harness determinism covers the gap today; fine-tuning closes it in Phase 3.</p></div></section>
-
-<section id="requirements" class="view"><h1>Market Requirements</h1>
-<p class="hint">What market-standard agentic harnesses / software factories require — and where SpindleHarness stands.
-Full analysis: docs/market-requirements-and-slm-capability.md</p>
-<div class="card"><table><thead><tr><th>Capability</th><th>Market standard</th><th>SpindleHarness</th></tr></thead><tbody>
-<tr><td>Agent loop + MCP tools</td><td>plan/act/observe</td><td>✅ loop, client+server, guards</td></tr>
-<tr><td>Verification gates</td><td>compile/test/scan/eval, cheapest-first</td><td>✅ build verifier · ⚠️ scan partial</td></tr>
-<tr><td>Evals</td><td>task suites, regression gate</td><td>✅ 45/50 · 5/10 · 3/3</td></tr>
-<tr><td>Approvals / policy</td><td>permission modes, audit</td><td>✅ hash-bound approval, traces</td></tr>
-<tr><td>Memory / code index</td><td>embeddings + symbols + grep</td><td>⚠️ doc RAG v0</td></tr>
-<tr><td>Sandbox</td><td>container / microVM, no secrets</td><td>⚠️ workspace jail only</td></tr>
-<tr><td>Model routing</td><td>local/cloud, cost budgets</td><td>✅ router modes + config</td></tr>
-<tr><td>Streaming / steer / stop</td><td>live progress</td><td>❌ next UI upgrade</td></tr>
-<tr><td>Multi-agent roles</td><td>planner→builder→reviewer→verifier</td><td>❌ Phase 4</td></tr>
-<tr><td>PR / CI integration</td><td>branch + PR + evidence</td><td>❌ Phase 4</td></tr>
-<tr><td>Own fine-tuned SLM</td><td>rare differentiator</td><td>🎯 Phase 3 — the moat</td></tr>
-</tbody></table></div></section>
+Harness determinism still decides; the tuned model proposes better. Broader expert depth is the next dataset iteration, separately gated.</p></div></div>
+</section>
+<section id="connect" class="view" aria-label="Connect"><h1>Connect</h1>
+<p class="hint">Mix-and-match providers per project: repository, work items, pipelines, models, and
+MCP tools each choose their platform behind one contract. Status is honest — <b>built</b> adapters
+are implemented and self-tested, <b>contract</b> means interface defined and adapter is a later
+slice, <b>degraded</b> is the zero-cloud local fallback. Secrets live in environment variables only.</p>
+<div class="subtabs" role="tablist" aria-label="connect sections"><button role="tab" data-testid="connect-tab-providers" aria-selected="true" onclick="showSub('connect','panel-connect-providers',this)">Providers</button><button role="tab" data-testid="connect-tab-mcp" aria-selected="false" onclick="showSub('connect','panel-connect-mcp',this)">MCP Servers</button></div>
+<div id="panel-connect-providers" class="subview active" data-testid="panel-connect-providers"><div id="connect-list" data-testid="connect-list">loading providers…</div></div>
+<div id="panel-connect-mcp" class="subview" data-testid="panel-connect-mcp">
+<p class="hint">MCP (Model Context Protocol) is how tools plug in. A server exposes tools over stdio JSON-RPC;
+the harness client connects, lists tools, and the model calls them. Register servers in config, test the
+connection here, and marketplace servers install via npx/uvx.</p>
+<div class="card"><h3>Test a connection</h3><div class="row">
+<input id="mcp-cmd" value="npx" style="max-width:140px"><input id="mcp-args" value="-y @modelcontextprotocol/server-filesystem .">
+<button class="primary" onclick="mcpTest()">Connect &amp; list tools</button></div>
+<div class="term" id="mcp-out" style="margin-top:14px">Tools will appear here.</div></div>
+<div class="card"><h3>Marketplace (well-known servers)</h3>
+<table><thead><tr><th>Server</th><th>What</th><th>Command</th><th></th></tr></thead><tbody id="mkt-rows"></tbody></table></div></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -342,7 +393,7 @@ loadStatus();loadCfg();loadCatalog();loadMemory();
 let WORK={tickets:[],counts:{needsMe:0,running:0,done:0}},WORKTAB='needs-me',WORKSEL=null;
 async function loadWork(){try{WORK=await(await fetch('/api/tickets')).json();}catch(e){WORK={tickets:[],counts:{needsMe:0,running:0,done:0}};}
  const b=$('work-badge');b.textContent=WORK.counts.needsMe;b.hidden=WORK.counts.needsMe===0;renderWork();}
-function workTab(tab,btn){WORKTAB=tab;document.querySelectorAll('.tabs [role="tab"]')
+function workTab(tab,btn){WORKTAB=tab;document.querySelectorAll('#work .tabs [role="tab"]')
  .forEach(x=>x.setAttribute('aria-selected',x===btn?'true':'false'));renderWork();}
 function renderWork(){const list=WORK.tickets.filter(t=>t.bucket===WORKTAB);
  if(WORK.tickets.length===0){$('work-list').innerHTML=
@@ -412,4 +463,83 @@ async function resumeTicket(){if(!WORKSEL)return;
   `\nBudget spent (cumulative): tokens=${r.budget.tokens} cost=$${r.budget.costUsd} calls=${r.budget.modelCalls}`;}
 document.querySelector('[data-testid="nav-work"]').addEventListener('click',loadWork);
 loadWork();
+</script>
+<script>
+// Phase 4e story navigation: Home / Work / Factory / Brain / Connect.
+function showStory(v){document.querySelectorAll('#nav button').forEach(x=>
+ x.classList.toggle('active',x.dataset.v===v));
+ document.querySelectorAll('main > .view').forEach(s=>s.classList.toggle('active',s.id===v));}
+function showSub(group,panel,btn){const sec=btn.closest('section');
+ sec.querySelectorAll('.subtabs [role="tab"]').forEach(x=>
+  x.setAttribute('aria-selected',x===btn?'true':'false'));
+ sec.querySelectorAll('.subview').forEach(p=>p.classList.toggle('active',p.id===panel));}
+function jumpTo(story,panel){showStory(story);if(!panel)return;
+ const sec=document.getElementById(story);
+ const btn=sec.querySelector(`.subtabs button[onclick*="${panel}"]`);
+ if(btn)showSub(story,panel,btn);window.scrollTo(0,0);}
+document.querySelectorAll('#nav button').forEach(b=>
+ b.addEventListener('click',()=>{showStory(b.dataset.v);
+  if(b.dataset.v==='home')loadHome();if(b.dataset.v==='connect')loadConnect();}));
+const PALETTE=[
+ ['Home','what needs you now','home',null],['Work','ticket queue','work',null],
+ ['Factory · Stations','spindle station list','factory','panel-stations'],
+ ['Factory · Tasks','spindle agent . "<task>"','factory','panel-tasks'],
+ ['Factory · Terminal','whitelisted commands','factory','panel-terminal'],
+ ['Factory · Results & Traces','JSONL traces','factory','panel-results'],
+ ['Factory · Commands','spindle --help','factory','panel-commands'],
+ ['Brain · Models','spindle-qwen3-4b gates','brain','panel-brain-models'],
+ ['Brain · Routing','.spindle/config.json','brain','panel-brain-routing'],
+ ['Brain · Memory','spindle rag-query . "<q>"','brain','panel-brain-memory'],
+ ['Brain · Evals & Gates','held-out scores','brain','panel-brain-evals'],
+ ['Connect · Providers','spindle repo probe <owner/repo>','connect','panel-connect-providers'],
+ ['Connect · MCP Servers','spindle mcp-list <server...>','connect','panel-connect-mcp']];
+function renderPalette(q){$('pal-list').innerHTML=PALETTE
+ .filter(x=>x[0].toLowerCase().includes(q.toLowerCase()))
+ .map(x=>`<button data-testid="palette-item" onclick="closePalette();jumpTo('${x[2]}',${x[3]?`'${x[3]}'`:'null'})">${esc(x[0])} <span class="cli">${esc(x[1])}</span></button>`).join('')
+ ||'<div class="ev" style="padding:10px">No match.</div>';}
+function openPalette(){$('palette').classList.add('open');renderPalette('');$('pal-q').value='';$('pal-q').focus();}
+function closePalette(){$('palette').classList.remove('open');}
+$('pal-q').addEventListener('input',e=>renderPalette(e.target.value));
+$('palette').addEventListener('click',e=>{if(e.target.id==='palette')closePalette();});
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette();}
+ if(e.key==='Escape')closePalette();});
+async function loadHome(){try{const h=await(await fetch('/api/home')).json();
+ $('home-needs').textContent=h.needsMeCount;
+ $('home-needs-list').innerHTML=h.needsMe.length?h.needsMe.map(t=>
+  `<div class="ev"><a onclick="jumpTo('work',null)">${esc(t.goal)}</a> · next <b>${esc(t.nextStation??'done')}</b></div>`).join('')
+  :'<div class="ev">Nothing waiting on your judgement.</div>';
+ $('home-readiness').textContent=h.readiness.score+'/100';
+ $('home-health').innerHTML=`repo readiness · ${h.stationsBuilt}/${h.stationsTotal} stations built`+
+  (h.readiness.gaps.length?'<br>'+h.readiness.gaps.slice(0,3).map(g=>
+   `<span class="ev">[${esc(g.severity)}] ${esc(g.finding)}</span>`).join('<br>'):'<br><span class="ev">no readiness gaps</span>');
+ $('home-next').textContent=h.nextStep;
+ $('home-setup').innerHTML=`<div class="ev">config ${h.setup.configExists?'present':'not saved yet'} · `+
+  `model <b>${esc(h.setup.localModel)}</b>${h.setup.modelIsDefault?' (Brain default)':' — Brain default is '+esc(h.setup.defaultLocalModel)+', update in Brain > Routing'}`+
+  `<br>router ${esc(h.setup.routerMode)} · ${h.setup.ticketCount} ticket(s) · running ${h.runningCount} · done ${h.doneCount}</div>`;
+ $('brain-configured').innerHTML=h.setup.modelIsDefault
+  ?'Configured local model matches the Brain default.'
+  :`Configured local model is <b>${esc(h.setup.localModel)}</b>; Brain default is <b>${esc(h.setup.defaultLocalModel)}</b> — change it in Routing and save.`;
+ }catch(e){$('home-next').textContent='Home summary unavailable: '+e;}}
+async function loadStations(){try{const s=await(await fetch('/api/stations')).json();
+ $('factory-line').innerHTML=s.stations.map((x,i)=>
+  `${i?'<span class="arrow">→</span>':''}<div class="station${x.built?' built':''}" data-testid="factory-station-${esc(x.id)}">
+   <div class="ev">${esc(x.group)}</div><div class="nm">${esc(x.name)}</div>
+   <div class="ev">${esc(x.purpose)}</div>
+   <div style="margin-top:6px"><span class="pill">${esc(x.status)}</span></div>
+   ${x.measuredScore?`<div class="ev" style="margin-top:6px">${esc(x.measuredScore)}</div>`:''}
+   <div class="ev" style="margin-top:6px">gate: ${esc(x.gate)}</div></div>`).join('')
+  +`<div class="ev" style="flex-basis:100%">Process gates after stations: ${s.processGates.map(esc).join(' → ')}</div>`;
+ }catch(e){$('factory-line').textContent='Stations unavailable: '+e;}}
+async function loadConnect(){try{const c=await(await fetch('/api/connect')).json();
+ const b=$('connect-badge');b.textContent=c.degradedCount;b.hidden=c.degradedCount===0;
+ $('health-dot').className='dot'+(c.degradedCount?' degraded':'');
+ $('connect-list').innerHTML=c.categories.map(cat=>
+  `<div class="card" style="margin-bottom:12px"><h3>${esc(cat.category)}</h3>`+
+  cat.providers.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+   <b>${esc(p.name)}</b> <span class="pill">${esc(p.status)}</span>
+   <div class="ev">${esc(p.detail)}</div><div class="ev">health: ${esc(p.health)}</div></div>`).join('')+
+  '</div>').join('');
+ }catch(e){$('connect-list').textContent='Providers unavailable: '+e;}}
+loadHome();loadStations();loadConnect();
 </script></body></html>
