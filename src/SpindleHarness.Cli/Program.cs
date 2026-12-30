@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 2 || argsList[0] is not ("ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -20,7 +20,56 @@ if (argsList.Count < 2 || argsList[0] is not ("ticket" or "repair" or "review" o
     Console.WriteLine("       spindle ticket list|show|resume <workspace-root> [ticket-id] [--json]");
     Console.WriteLine("       spindle ticket assess <workspace-root> <ticket-id> [--branch-diff] [--ci-green] [--approved-spec] [--apply] [--json]");
     Console.WriteLine("       spindle ticket selftest [workspace-root]");
+    Console.WriteLine("       spindle station list|show <station-id> [--json]");
+    Console.WriteLine("       spindle readiness <repo-path> [--json] | spindle readiness selftest");
     return 2;
+}
+
+// Phase 4b station catalog + readiness station: deterministic, no model.
+if (argsList[0] == "station")
+{
+    var jsonOut = argsList.Contains("--json");
+    var sub = argsList.Count > 1 ? argsList[1] : "list";
+    if (sub == "list")
+    {
+        Console.WriteLine(jsonOut
+            ? JsonSerializer.Serialize(StationCatalog.All, TicketStore.JsonOptions)
+            : string.Join("\n", StationCatalog.All.Select(s =>
+                $"{s.Id,-22} [{s.Group}] {s.Status}" +
+                (s.MeasuredScore is null ? "" : $" — {s.MeasuredScore}"))));
+        return 0;
+    }
+    if (sub == "show" && argsList.Count > 2)
+    {
+        var s = StationCatalog.Find(argsList[2]);
+        if (s is null) { Console.WriteLine($"Unknown station: {argsList[2]}"); return 1; }
+        Console.WriteLine(jsonOut
+            ? JsonSerializer.Serialize(s, TicketStore.JsonOptions)
+            : $"{s.Name} ({s.Id}) [{s.Group}] {s.Status}\nPurpose: {s.Purpose}\n" +
+              $"Input: {s.InputContract}\nOutput: {s.OutputContract}\nVerifier: {s.DeterministicVerifier}\n" +
+              $"Entry: {s.EntryCriteria}\nExit: {s.ExitCriteria}\nEval: {s.EvalSuite}\nGate: {s.Gate}\n" +
+              $"Autonomy: {s.Autonomy}\nReview: {s.ReviewPolicy}\nRouting: {s.RoutingDefault}" +
+              (s.MeasuredScore is null ? "" : $"\nMeasured: {s.MeasuredScore}"));
+        return 0;
+    }
+    Console.WriteLine("Usage: spindle station list|show <station-id> [--json]");
+    return 2;
+}
+if (argsList[0] == "readiness")
+{
+    if (argsList.Count > 1 && argsList[1] == "selftest")
+        return ReadinessSelfTest.Run();
+    var jsonOut = argsList.Contains("--json");
+    var path = argsList.Count > 1 ? argsList[1] : ".";
+    var report = ReadinessStation.Scan(path);
+    Console.WriteLine(jsonOut
+        ? JsonSerializer.Serialize(report, TicketStore.JsonOptions)
+        : $"Readiness {report.OverallScore}/100  {report.RepoPath}\n" +
+          string.Join("\n", report.Categories.Select(c => $"  {c.Category,-20} {c.Score,3}  {c.Evidence}")) +
+          (report.Gaps.Count == 0 ? "\nNo gaps." :
+           "\nGaps (severity-sorted):\n" + string.Join("\n", report.Gaps.Select(g =>
+               $"  [{g.Severity}] {g.Category}: {g.Finding} ({g.Evidence})\n      fix: {g.Fix}"))));
+    return 0;
 }
 
 // Phase 4a ticket work-orders: local provider, no model required.
