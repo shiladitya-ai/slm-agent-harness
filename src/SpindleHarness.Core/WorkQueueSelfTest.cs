@@ -131,7 +131,7 @@ public static class WorkQueueSelfTest
             Check("connect: categories + honest degraded count",
                 connect.GetProperty("categories").GetArrayLength() == 5 &&
                 connect.GetProperty("degradedCount").GetInt32() == 0 &&
-                connect.GetProperty("contractCount").GetInt32() == 5);
+                connect.GetProperty("contractCount").GetInt32() == 4);
             Check("factory train: past/current/next derived deterministically",
                 stations.GetProperty("pastCount").GetInt32() == 4 &&
                 stations.GetProperty("currentCount").GetInt32() == 1 &&
@@ -176,6 +176,10 @@ public static class WorkQueueSelfTest
             html.Contains("esc(t.goal)") && html.Contains("esc(s.evidence"));
         Check("ui: empty state has exact create command",
             html.Contains("spindle ticket create ."));
+        Check("ui: work header + empty state show intake command",
+            html.Contains("spindle intake github"));
+        Check("ui: ticket source chip rendered escaped",
+            html.Contains("work-source-chip") && html.Contains("esc(t.sourceId)"));
         Check("ui: story ribbon rendered from API stages",
             html.Contains("d.ribbon.map") && html.Contains("work-ribbon"));
 

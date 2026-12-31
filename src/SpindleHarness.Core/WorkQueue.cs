@@ -68,6 +68,9 @@ public static class WorkQueue
         stationsDone = t.StationPlan.Count(s =>
             s.State is StationState.Completed or StationState.SkippedVerified),
         stationsTotal = t.StationPlan.Count,
+        sourceProvider = t.SourceProvider,
+        sourceId = t.SourceId,
+        sourceUrl = t.SourceUrl,
     };
 
     public static object List(string workspace)

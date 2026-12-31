@@ -153,7 +153,10 @@ the router decides local vs cloud; memory grounds answers in your docs.</p>
 <p class="hint">The factory queue over durable ticket work-orders. Work comes in, stations do it,
 you approve, it learns. <b>Needs me</b> waits on your judgement (plan approval, entry assessment,
 failed station); <b>Running</b> is executing; <b>Done</b> is verified complete — skipped stations
-show their evidence, never invisible. Same tickets as <span class="state">spindle ticket list .</span></p>
+show their evidence, never invisible. Same tickets as <span class="state">spindle ticket list .</span><br>
+Assign work from GitHub: label an issue <span class="state">spindle</span>, then
+<span class="state">spindle intake github &lt;owner/repo&gt;</span> (dry-run) and re-run with
+<span class="state">--apply</span> to import it here.</p>
 <div class="tabs" role="tablist" aria-label="Work queue">
 <button role="tab" data-testid="work-tab-needs-me" aria-selected="true" onclick="workTab('needs-me',this)">Needs me</button>
 <button role="tab" data-testid="work-tab-running" aria-selected="false" onclick="workTab('running',this)">Running</button>
@@ -457,12 +460,14 @@ function renderWork(){const list=WORK.tickets.filter(t=>t.bucket===WORKTAB);
  if(WORK.tickets.length===0){$('work-list').innerHTML=
   `<div class="card" data-testid="work-empty"><h3>No tickets yet</h3>
    <p class="hint" style="margin:0">Create your first durable work-order, then refresh this view:</p>
-   <div class="term" style="margin-top:10px">spindle ticket create . "Add retry to payment client" --risk medium</div></div>`;return;}
+   <div class="term" style="margin-top:10px">spindle ticket create . "Add retry to payment client" --risk medium</div>
+   <p class="hint" style="margin:10px 0 0">Or assign a GitHub issue: label it <span class="state">spindle</span>, then import:</p>
+   <div class="term" style="margin-top:10px">spindle intake github &lt;owner/repo&gt; --apply</div></div>`;return;}
  $('work-list').innerHTML=list.length?list.map(t=>
   `<div class="card ticket" data-testid="work-ticket-${esc(t.id)}" role="button" tabindex="0"
     aria-label="Ticket ${esc(t.id)}" onclick="showTicket('${esc(t.id)}')">
    <div style="font-weight:600">${esc(t.goal)}</div>
-   <div class="ev"><span class="pill">${esc(t.riskTier)}</span>
+   <div class="ev"><span class="pill">${esc(t.riskTier)}</span>${t.sourceId?` <span class="pill" data-testid="work-source-chip">${esc(t.sourceId)}</span>`:''}
    entry ${esc(t.entryPoint??'(not assessed)')} · next <b>${esc(t.nextStation??'done')}</b> ·
    ${t.stationsDone}/${t.stationsTotal} stations · budget ${t.budget.tokens} tokens / $${t.budget.costUsd} / ${t.budget.modelCalls} calls ·
    updated ${esc(String(t.updatedAt).slice(0,19).replace('T',' '))}</div>

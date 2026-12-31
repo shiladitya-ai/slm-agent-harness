@@ -110,6 +110,14 @@ public sealed class TicketWorkOrder
     public List<DecisionRecord> Decisions { get; set; } = new();
     public int SendBackCount { get; set; }
     /// Who/what created the ticket: human, trigger id, provider event (§7).
+    /// External source for imported work (Phase 4f intake): provider,
+    /// stable external id (dedupe key), URL, and content hash of the
+    /// source as last imported. Null for locally created tickets.
+    /// Additive fields: older tickets deserialize with nulls (§2.5).
+    public string? SourceProvider { get; set; }
+    public string? SourceId { get; set; }
+    public string? SourceUrl { get; set; }
+    public string? SourceHash { get; set; }
     public string Actor { get; set; } = "human";
     public string TriggerSource { get; set; } = "manual";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

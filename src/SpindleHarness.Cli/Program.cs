@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 1 || argsList[0] is not ("work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -27,10 +27,108 @@ if (argsList.Count < 1 || argsList[0] is not ("work" or "repo" or "station" or "
     Console.WriteLine("       spindle repo pr-draft <owner/repo> --head <branch> --base <branch> --title <t> [--body-file <f>] [--head-sha <sha>] [--confirm <sha-prefix>] [--work-items 1,2]");
     Console.WriteLine("       spindle repo selftest");
     Console.WriteLine("       spindle work selftest [workspace-root]");
+    Console.WriteLine("       spindle intake github <owner/repo> [--label spindle] [--assignee <login>] [--workspace .] [--apply] [--json]");
+    Console.WriteLine("       spindle intake list [--workspace .] [--json] | spindle intake selftest");
     return 2;
 }
 
 
+
+
+// Phase 4f GitHub Issues intake: labelled issues -> ticket work-orders.
+// Dry-run by default (prints would-create/update, writes nothing, sends
+// nothing beyond the read). --apply imports, syncs the spindle:needs-me
+// label, and posts an evidence comment on creates. Never closes issues.
+if (argsList[0] == "intake")
+{
+    var jsonOut = argsList.Contains("--json");
+    string Opt(string name, string fallback)
+    {
+        var i = argsList.IndexOf(name);
+        return i >= 0 && i + 1 < argsList.Count ? argsList[i + 1] : fallback;
+    }
+    if (argsList.Count < 2) { Console.WriteLine("Usage: spindle intake github <owner/repo> [--apply] | intake list | intake selftest"); return 2; }
+    var sub = argsList[1];
+    if (sub == "selftest") return IntakeSelfTest.Run();
+    var workspace = Path.GetFullPath(Opt("--workspace", "."));
+    var store = new TicketStore(workspace);
+    if (sub == "list")
+    {
+        var imported = store.List().Where(t => t.SourceProvider is not null).ToList();
+        Console.WriteLine(jsonOut
+            ? JsonSerializer.Serialize(imported.Select(t => new
+              { t.Id, t.SourceProvider, t.SourceId, t.SourceUrl, t.Goal,
+                next = t.NextStation()?.Station }), TicketStore.JsonOptions)
+            : imported.Count == 0
+                ? "No imported tickets. Dry-run intake: spindle intake github <owner/repo>"
+                : string.Join("\n", imported.Select(t =>
+                    $"{t.SourceId}  ->  {t.Id}  next={t.NextStation()?.Station ?? "done"}  {t.Goal}")));
+        return 0;
+    }
+    if (sub != "github" || argsList.Count < 3)
+    { Console.WriteLine("Usage: spindle intake github <owner/repo> [--label spindle] [--assignee <login>] [--apply]"); return 2; }
+    var parts = argsList[2].Split('/', 2);
+    if (parts.Length != 2) { Console.WriteLine("GitHub address must be <owner/repo>"); return 2; }
+    var provider = new GitHubIssuesProvider(parts[0], parts[1],
+        Opt("--token-env", GitHubIssuesProvider.DefaultTokenEnvVar));
+    var apply = argsList.Contains("--apply");
+    try
+    {
+        var issues = await provider.ListIssuesAsync(
+            Opt("--label", GitHubIssuesProvider.IntakeLabel),
+            Opt("--assignee", "") is { Length: > 0 } a ? a : null,
+            Opt("--state", "open"), CancellationToken.None);
+        if (!apply)
+        {
+            var plan = IntakeImporter.Plan(store, parts[0], parts[1], issues);
+            Console.WriteLine(jsonOut
+                ? JsonSerializer.Serialize(plan.Select(x => new
+                  { issue = x.Issue.Number, x.Action, x.TicketId,
+                    risk = x.Risk.ToString(), x.AcceptanceChecks, x.EntryStation }),
+                    TicketStore.JsonOptions)
+                : plan.Count == 0
+                    ? $"No open issues labelled '{Opt("--label", GitHubIssuesProvider.IntakeLabel)}' in {argsList[2]}. Label an issue to assign it to the factory."
+                    : string.Join("\n", plan.Select(x =>
+                        $"  would-{x.Action,-9} #{x.Issue.Number} [{x.Risk}] entry={x.EntryStation} " +
+                        $"checks={x.AcceptanceChecks}  {x.Issue.Title}")) +
+                      "\nDRY RUN: nothing written, nothing sent. Re-run with --apply to import.");
+            return 0;
+        }
+        if (!provider.HasToken)
+        {
+            Console.WriteLine($"--apply needs a token in {GitHubIssuesProvider.DefaultTokenEnvVar} " +
+                "(label sync + evidence comment are writes). Nothing imported. " +
+                "Set it in this shell only; dry-run works without it on public repos.");
+            return 2;
+        }
+        var applied = IntakeImporter.Apply(store, parts[0], parts[1], issues);
+        foreach (var item in applied)
+        {
+            await provider.SetFactoryLabelAsync(item.Issue.Number, "spindle:needs-me",
+                CancellationToken.None);
+            if (item.Action == "create")
+                await provider.PostCommentAsync(item.Issue.Number,
+                    $"SpindleHarness intake: imported as ticket `{item.TicketId}` " +
+                    $"(risk {item.Risk}, entry triage, {item.AcceptanceChecks} acceptance check(s)). " +
+                    "Factory state syncs via spindle:* labels; this issue stays open — " +
+                    "closing it remains a human decision.",
+                    CancellationToken.None);
+            Console.WriteLine($"  {item.Action,-9} #{item.Issue.Number} -> {item.TicketId}  {item.Issue.Title}");
+        }
+        Console.WriteLine(applied.Count == 0
+            ? "Nothing to import."
+            : $"Imported {applied.Count(x => x.Action == "create")} new, " +
+              $"{applied.Count(x => x.Action == "update")} updated, " +
+              $"{applied.Count(x => x.Action == "unchanged")} unchanged. " +
+              "See Work > Needs me in the UI (spindle ui . 5080).");
+        return 0;
+    }
+    catch (RepositoryProviderException ex)
+    {
+        Console.WriteLine($"[{ex.Kind}] {ex.Message}");
+        return 1;
+    }
+}
 
 // Phase 4d Work queue UI: API + view over durable tickets. Self-test runs
 // the queue logic over a temp store plus static UI contract checks.

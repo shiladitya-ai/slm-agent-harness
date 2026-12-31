@@ -165,7 +165,8 @@ public static class StorySummary
                 providers = new[]
                 {
                     Provider("Azure Boards", "contract", "IWorkItemProvider defined; transition-safe sync, never bypassRules. Adapter next slice.", "not connected"),
-                    Provider("GitHub Issues", "contract", "IWorkItemProvider defined. Adapter next slice.", "not connected"),
+                    Provider("GitHub Issues", "built", "Intake: labelled issues -> ticket work-orders (spindle intake github <owner/repo>, dry-run default). Factory state as spindle:* labels; never closes issues. Token env: GITHUB_TOKEN.",
+                        EnvPresent("GITHUB_TOKEN") ? "token env present" : "token env not set (dry-run read still works on public repos)"),
                     Provider("Local tickets", "built", "Durable ticket work-orders in .spindle/tickets — the Work queue.", "always available"),
                 },
             },
