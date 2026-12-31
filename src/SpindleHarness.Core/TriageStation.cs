@@ -146,7 +146,10 @@ public static class TriageStation
                 "restructure", "deprecat") ? "refactor" :
             "feature";
         var risk = category is "incident" or "security" ? RiskTier.High : RiskTier.Medium;
-        var route = ticket.AcceptanceChecks.Count > 0 ? "spec" : "readiness";
+        // Route = next station after triage. Plan order is
+        // triage -> readiness -> spec, so specified work routes to
+        // readiness; underspecified work is forced to needs-me below.
+        var route = "readiness";
         return (category, risk, route,
             $"rule-based fallback: keyword class '{category}'");
     }
@@ -189,9 +192,11 @@ public static class TriageStation
                 var system =
                     "You are the triage station of a software factory. Classify the " +
                     "work item. Category: bug, feature, refactor, docs, security, or " +
-                    "incident. Route: readiness (repo/context check first), spec " +
-                    "(clear enough to write acceptance checks and a plan), or needs-me " +
-                    "(underspecified; ask clarifying questions). Never suggest closing " +
+                    "incident. Route is the NEXT station after triage; plan order is " +
+                    "triage -> readiness -> spec. Route readiness for specified work " +
+                    "(repo/context check is next), spec only when readiness is already " +
+                    "completed or skipped-verified, or needs-me (underspecified; ask " +
+                    "clarifying questions). Never suggest closing " +
                     "or merging the item. Answer only with the schema JSON.";
                 var user =
                     $"Goal: {ticket.Goal}\n" +
@@ -237,6 +242,19 @@ public static class TriageStation
         if (riskFinal > suggested)
             evidence.Add($"risk raised {suggested} -> {riskFinal} by deterministic floor " +
                          "(suggestion never lowers tier)");
+        // Route semantics: spec cannot jump the queue. Unless readiness
+        // is already Completed/SkippedVerified on this ticket, the next
+        // station after triage is readiness (plan order), whatever the
+        // proposal said. Deterministic, evidence recorded.
+        var readinessState = ticket.Station("readiness")?.State;
+        if (route == "spec" && readinessState is not
+                (StationState.Completed or StationState.SkippedVerified))
+        {
+            evidence.Add("route spec -> readiness: readiness is next in " +
+                         "plan order (triage -> readiness -> spec) and is " +
+                         "not completed/skipped-verified");
+            route = "readiness";
+        }
         if (pre.DuplicateOf is not null)
         {
             route = "needs-me";

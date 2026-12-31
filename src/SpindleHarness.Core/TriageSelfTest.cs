@@ -57,8 +57,9 @@ public static class TriageSelfTest
                 "spindle-qwen3-4b", dryRun: false, force: false,
                 CancellationToken.None).GetAwaiter().GetResult();
             var after1 = store.Load(t1.Id)!;
-            Check("model: category/route from schema response",
-                r1.Category == "feature" && r1.Route == "spec" && !r1.UsedFallback);
+            Check("model: category from schema; spec route normalized to readiness (next in plan)",
+                r1.Category == "feature" && r1.Route == "readiness" && !r1.UsedFallback &&
+                r1.Evidence.Any(e => e.Contains("route spec -> readiness")));
             Check("risk floor: payment scope raises low suggestion, never lowers tier",
                 r1.RiskFinal == "High" && after1.RiskTier == RiskTier.High);
             Check("checkpoint: triage Completed, next advances to readiness",
@@ -112,7 +113,7 @@ public static class TriageSelfTest
                 "spindle-qwen3-4b", false, false, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Check("fallback: model failure labelled, rule category bug",
-                r4.UsedFallback && r4.Category == "bug" &&
+                r4.UsedFallback && r4.Category == "bug" && r4.Route == "readiness" &&
                 store.Load(t4.Id)!.Station("triage")!.State == StationState.Completed);
 
             // Out-of-contract model output -> fallback, not trusted.
@@ -125,6 +126,18 @@ public static class TriageSelfTest
                 .GetAwaiter().GetResult();
             Check("contract: out-of-schema category/route rejected to fallback",
                 r5.UsedFallback && r5.Category == "docs");
+
+            // Spec route stands when readiness already skipped-verified.
+            var t7 = Make("Add export scheduling to reports", RiskTier.Medium,
+                "Schedule persists");
+            var t7loaded = store.Load(t7.Id)!;
+            t7loaded.Station("readiness")!.State = StationState.SkippedVerified;
+            store.Save(t7loaded);
+            var r7 = TriageStation.RunAsync(ws, t7.Id, fake,
+                "spindle-qwen3-4b", dryRun: true, force: false,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check("route: spec stands when readiness skipped-verified",
+                r7.Route == "spec");
 
             // Dry-run writes nothing.
             var t6 = Make("Add CSV export to reports", RiskTier.Medium, "CSV downloads");
@@ -156,8 +169,11 @@ public static class TriageSelfTest
     }
 
     /// Golden eval: held-out labelled items scored for category, risk and
-    /// route agreement. Risk agreement = final tier equals label (the
-    /// deterministic floor may legitimately raise; that counts honestly).
+    /// route agreement. Route = next station after triage (plan order
+    /// triage -> readiness -> spec), so specified items label readiness.
+    /// Risk is scored twice, neither gamed: suggested (model/fallback
+    /// judgement alone) and final (after starting tier + deterministic
+    /// floor, which may legitimately raise above the label).
     public static async Task<int> EvalAsync(string workspace,
         IModelGateway? gateway, string modelName, CancellationToken ct)
     {
@@ -170,7 +186,7 @@ public static class TriageSelfTest
         var items = File.ReadAllLines(path)
             .Where(l => l.Trim().Length > 0)
             .Select(l => JsonDocument.Parse(l).RootElement.Clone()).ToList();
-        int catOk = 0, riskOk = 0, routeOk = 0, qOk = 0;
+        int catOk = 0, riskSuggestedOk = 0, riskFinalOk = 0, routeOk = 0, qOk = 0;
         foreach (var item in items)
         {
             var ticket = TicketWorkOrder.Create(
@@ -182,15 +198,19 @@ public static class TriageSelfTest
             var r = await TriageStation.ClassifyAsync(
                 ticket, [], gateway, modelName, ct);
             var cat = r.Category == item.GetProperty("category").GetString();
-            var risk = r.RiskFinal == item.GetProperty("risk").GetString();
+            var riskLabel = item.GetProperty("risk").GetString();
+            var riskSuggested = r.RiskSuggested == riskLabel;
+            var riskFinal = r.RiskFinal == riskLabel;
             var route = r.Route == item.GetProperty("route").GetString();
             var q = (r.Questions.Count > 0) ==
                     item.GetProperty("expectQuestions").GetBoolean();
-            catOk += cat ? 1 : 0; riskOk += risk ? 1 : 0;
+            catOk += cat ? 1 : 0;
+            riskSuggestedOk += riskSuggested ? 1 : 0;
+            riskFinalOk += riskFinal ? 1 : 0;
             routeOk += route ? 1 : 0; qOk += q ? 1 : 0;
             Console.WriteLine(
                 $"{item.GetProperty("id").GetString()}  cat={r.Category}{(cat ? "" : "!=" + item.GetProperty("category").GetString())} " +
-                $"risk={r.RiskFinal}{(risk ? "" : "!=" + item.GetProperty("risk").GetString())} " +
+                $"risk={r.RiskSuggested}->{r.RiskFinal}{(riskFinal ? "" : "!=" + riskLabel)} " +
                 $"route={r.Route}{(route ? "" : "!=" + item.GetProperty("route").GetString())} " +
                 $"q={r.Questions.Count}{(q ? "" : " (unexpected)")}" +
                 (r.UsedFallback ? " [fallback]" : ""));
@@ -199,7 +219,8 @@ public static class TriageSelfTest
         Console.WriteLine(
             $"Triage golden eval ({(gateway is null ? "rule fallback" : modelName)}, n={n}): " +
             $"category {catOk}/{n} ({100.0 * catOk / n:F0}%), " +
-            $"risk {riskOk}/{n} ({100.0 * riskOk / n:F0}%), " +
+            $"risk-suggested {riskSuggestedOk}/{n} ({100.0 * riskSuggestedOk / n:F0}%), " +
+            $"risk-final {riskFinalOk}/{n} ({100.0 * riskFinalOk / n:F0}%), " +
             $"route {routeOk}/{n} ({100.0 * routeOk / n:F0}%), " +
             $"questions {qOk}/{n}");
         Console.WriteLine(

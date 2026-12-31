@@ -24,6 +24,12 @@ no close or merge operation at all.
     to Needs me with clarifying questions instead of a station.
   - **Route validity** — out-of-contract category/route from the model
     is rejected to the fallback, not trusted.
+  - **Route semantics** — route is the *next station after triage*.
+    Plan order is triage → readiness → spec, so specified work routes
+    to **readiness**; `spec` stands only when readiness is already
+    Completed/SkippedVerified on the ticket (otherwise a proposed
+    `spec` is deterministically normalized to `readiness`, evidence
+    recorded); underspecified/duplicate work routes to `needs-me`.
 - Model unavailable (Ollama down, model missing, invalid output) runs
   the rule-based fallback, **labelled** `rule-fallback` in evidence and
   decision actor — a degraded path, never a silent swap.
@@ -54,14 +60,22 @@ Work UI: ticket detail → **Run triage** / **Preview triage**, same engine.
 
 `lab/phase4/triage-golden.jsonl` — 20 held-out labelled items, never
 used as prompt examples. The runner scores category / risk / route /
-question agreement. Risk is scored on the **final** tier, so the
-deterministic floor and the ticket's starting tier count honestly
-against Low labels. Catalog gate remains ≥90% agreement on a 100-item
-human-labelled set; 20 items is the first measure, not the gate.
+question agreement. Route labels follow the semantics above: specified
+items label `readiness` (next station), underspecified label
+`needs-me`. (First owner run scored route 2/20 because labels said
+`spec` while the plan's next station is readiness — a label bug, fixed
+by relabelling, not by changing model behavior to match wrong labels.)
+Risk is scored **twice**, neither gamed: `risk-suggested` is the
+model/fallback judgement alone; `risk-final` is after the ticket's
+starting tier (Medium in the eval) and the deterministic floor, which
+may legitimately raise above a Low label. Catalog gate remains ≥90%
+agreement on a 100-item human-labelled set; 20 items is the first
+measure, not the gate.
 
 VM fallback baseline (rule-based, no model): category 19/20 (95%),
-risk 14/20 (70%), route 20/20 (100%), questions 20/20. The model run
-on the owner's machine is the number that matters.
+risk-suggested 11/20 (55%), risk-final 14/20 (70%), route 20/20
+(100%), questions 20/20. The model run on the owner's machine is the
+number that matters.
 
 ## Gate (owner machine)
 
@@ -77,7 +91,7 @@ dotnet run --project src\SpindleHarness.Cli -- triage eval .
 dotnet run --project src\SpindleHarness.Cli -- ui . 5080
 ```
 
-Expected: self-test ALL PASS (13/13); dry-run classifies and writes
+Expected: self-test ALL PASS (14/14); dry-run classifies and writes
 nothing; applied run completes triage and Work next advances to
 readiness. Note the imported ticket's goal closely matches the earlier
 local ticket "Add retry to payment client", so duplicate-suspect
