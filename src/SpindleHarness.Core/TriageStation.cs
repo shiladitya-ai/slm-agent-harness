@@ -145,7 +145,16 @@ public static class TriageStation
             Has("refactor", "rename", "cleanup", "clean up", "migrate", "extract",
                 "restructure", "deprecat") ? "refactor" :
             "feature";
-        var risk = category is "incident" or "security" ? RiskTier.High : RiskTier.Medium;
+        // Generic risk rubric, same calibration the prompt teaches:
+        // docs/cosmetic with no production impact is Low; contained
+        // feature/bug/refactor work is Medium; security/incident scope
+        // is High (deterministic floor may raise further to Critical).
+        var risk = category switch
+        {
+            "incident" or "security" => RiskTier.High,
+            "docs" => RiskTier.Low,
+            _ => RiskTier.Medium,
+        };
         // Route = next station after triage. Plan order is
         // triage -> readiness -> spec, so specified work routes to
         // readiness; underspecified work is forced to needs-me below.
@@ -195,9 +204,27 @@ public static class TriageStation
                     "incident. Route is the NEXT station after triage; plan order is " +
                     "triage -> readiness -> spec. Route readiness for specified work " +
                     "(repo/context check is next), spec only when readiness is already " +
-                    "completed or skipped-verified, or needs-me (underspecified; ask " +
-                    "clarifying questions). Never suggest closing " +
-                    "or merging the item. Answer only with the schema JSON.";
+                    "completed or skipped-verified, or needs-me when the item is " +
+                    "underspecified. " +
+                    "QUESTIONS ARE BLOCKING ONLY: ask a question only when the item " +
+                    "cannot be routed or started without a human answer " +
+                    "(underspecified scope, missing acceptance criteria, or a " +
+                    "decision only a human can make). If acceptance checks are " +
+                    "present and you route readiness or spec, questions MUST be " +
+                    "an empty array [] — do not ask nice-to-have, scoping, or " +
+                    "implementation-detail questions; later stations handle those. " +
+                    "RISK RUBRIC (suggest by blast radius, not by default): " +
+                    "low = docs, cosmetic, or internal-only change with no " +
+                    "production behaviour impact; " +
+                    "medium = contained feature, bug fix, or refactor affecting " +
+                    "one area with reversible impact; " +
+                    "high = security, payment, authentication, authorization, " +
+                    "personal/financial data, or broad production behaviour; " +
+                    "critical = active incident, data loss, or sev1-class outage. " +
+                    "Do not default to medium when the rubric clearly says low, " +
+                    "high, or critical. " +
+                    "Never suggest closing or merging the item. " +
+                    "Answer only with the schema JSON.";
                 var user =
                     $"Goal: {ticket.Goal}\n" +
                     $"Constraints: {string.Join("; ", ticket.Constraints)}\n" +
@@ -273,6 +300,18 @@ public static class TriageStation
                              "waits on human answers, not a station");
                 route = "needs-me";
             }
+        }
+        // Blocking-questions-only contract, enforced deterministically:
+        // questions exist to park work in Needs me. When the item routes
+        // onward (readiness/spec) and acceptance checks are present, any
+        // model questions are non-blocking by definition and are dropped
+        // with an evidence note — never silently, never parked.
+        if (route != "needs-me" && questions.Count > 0)
+        {
+            evidence.Add($"dropped {questions.Count} non-blocking model " +
+                         "question(s): route is " + route + " with acceptance " +
+                         "checks present; questions are blocking-only");
+            questions = new();
         }
         if (route == "needs-me" && questions.Count == 0)
             questions.Add("What decision or information is needed to route this work?");

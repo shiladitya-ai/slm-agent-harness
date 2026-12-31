@@ -73,9 +73,20 @@ agreement on a 100-item human-labelled set; 20 items is the first
 measure, not the gate.
 
 VM fallback baseline (rule-based, no model): category 19/20 (95%),
-risk-suggested 11/20 (55%), risk-final 14/20 (70%), route 20/20
+risk-suggested 14/20 (70%), risk-final 14/20 (70%), route 20/20
 (100%), questions 20/20. The model run on the owner's machine is the
 number that matters.
+
+Prompt calibration (owner run: category 20/20, route 20/20,
+risk-suggested 9/20 mostly-Medium, questions 3/20 with 1-3 questions
+asked on specified items): the prompt now states questions are
+**blocking only** — empty array when acceptance checks are present and
+route is readiness/spec — and teaches a generic risk rubric (Low
+docs/cosmetic/no production impact; Medium contained feature/bug/
+refactor; High security/payment/auth/data; Critical incident/data
+loss/sev1), with no golden items as examples. The contract is also
+enforced deterministically: non-blocking model questions on an onward
+route are dropped with an evidence note; needs-me questions are kept.
 
 ## Gate (owner machine)
 

@@ -149,6 +149,27 @@ public static class TriageSelfTest
                 !r6.Applied && after6.Station("triage")!.State == StationState.Pending &&
                 after6.Budget.ModelCalls == 0 && r6.HandoffPacketRef is null);
 
+            // Blocking-questions-only guard: model questions on a
+            // specified, readiness-routed item are dropped with evidence.
+            var chatty = new FakeGateway(
+                """{"category":"feature","risk":"medium","route":"readiness","confidence":0.8,"rationale":"specified","questions":["Which library?","What about edge cases?"]}""");
+            var t8 = Make("Add pagination to audit log view", RiskTier.Medium,
+                "Pages render", "Cursor stable");
+            var r8 = TriageStation.RunAsync(ws, t8.Id, chatty,
+                "spindle-qwen3-4b", dryRun: true, force: false,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check("questions: non-blocking model questions dropped on readiness route",
+                r8.Route == "readiness" && r8.Questions.Count == 0 &&
+                r8.Evidence.Any(e => e.Contains("non-blocking")));
+
+            // Needs-me keeps model questions: they are the blocking reason.
+            var t9 = Make("Improve performance somehow", RiskTier.Medium);
+            var r9 = TriageStation.RunAsync(ws, t9.Id, chatty,
+                "spindle-qwen3-4b", dryRun: true, force: false,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check("questions: kept when route is needs-me (blocking)",
+                r9.Route == "needs-me" && r9.Questions.Count > 0);
+
             // Similarity sanity.
             Check("similarity: identical goals 1.0, unrelated low",
                 TriageStation.Similarity("add retry payment", "add retry payment") == 1.0 &&
