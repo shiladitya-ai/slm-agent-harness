@@ -186,6 +186,53 @@ public static class WorkQueue
         };
     }
 
+    /// Phase 4h spec station from the UI: same engine as CLI ticket spec.
+    public static async Task<object?> Spec(string workspace, string ticketId,
+        bool dryRun, bool force, CancellationToken ct)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        var config = HarnessConfig.Load(workspace);
+        var r = await SpecStation.RunAsync(workspace, ticketId,
+            config.BuildGateway(), config.LocalModel, dryRun, force, ct);
+        return SpecShape(r);
+    }
+
+    public static object? SpecView(string workspace, string ticketId)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        var path = Path.Combine(workspace, SpecStation.SpecRefFor(ticketId));
+        if (!File.Exists(path))
+            return new { ticketId, exists = false, specRef = SpecStation.SpecRefFor(ticketId) };
+        var markdown = File.ReadAllText(path);
+        return new
+        {
+            ticketId, exists = true, specRef = SpecStation.SpecRefFor(ticketId),
+            specHash = SpecStation.HashOf(markdown), markdown,
+        };
+    }
+
+    public static object? SpecApprove(string workspace, string ticketId,
+        string confirm)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        return SpecShape(SpecStation.Approve(workspace, ticketId, confirm));
+    }
+
+    public static object? SpecSendBack(string workspace, string ticketId,
+        string reason)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        return SpecShape(SpecStation.SendBack(workspace, ticketId, reason));
+    }
+
+    private static object SpecShape(SpecResult r) => new
+    {
+        r.TicketId, r.Status, r.SpecRef, r.SpecHash, r.ChosenOption,
+        r.Options, r.ChecksCovered, r.ChecksTotal, r.ExecutableRatio,
+        r.OpenQuestions, r.UsedFallback, r.Model, r.Evidence,
+        r.ValidationErrors, r.Applied, r.NextStation, r.HandoffPacketRef,
+    };
+
     public static object? ResumeReport(string workspace, string ticketId)
     {
         var store = new TicketStore(workspace);

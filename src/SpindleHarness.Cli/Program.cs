@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 1 || argsList[0] is not ("triage" or "intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("spec" or "triage" or "intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -31,11 +31,34 @@ if (argsList.Count < 1 || argsList[0] is not ("triage" or "intake" or "work" or 
     Console.WriteLine("       spindle intake list [--workspace .] [--json] | spindle intake selftest");
     Console.WriteLine("       spindle ticket triage <workspace-root> <ticket-id> [--model spindle-qwen3-4b] [--dry-run] [--no-model] [--force] [--json]");
     Console.WriteLine("       spindle triage selftest | spindle triage eval [workspace-root] [--model <name>] [--no-model]");
+    Console.WriteLine("       spindle ticket spec <workspace-root> <ticket-id> [--model spindle-qwen3-4b] [--dry-run] [--no-model] [--force] [--json]");
+    Console.WriteLine("       spindle ticket spec-approve <workspace-root> <ticket-id> --confirm <spec-hash-prefix>");
+    Console.WriteLine("       spindle ticket spec-sendback <workspace-root> <ticket-id> --reason \"<reason>\"");
+    Console.WriteLine("       spindle spec selftest | spindle spec eval [workspace-root] [--model <name>] [--no-model]");
     return 2;
 }
 
 
 
+
+// Phase 4h spec station self-test + golden eval.
+if (argsList[0] == "spec")
+{
+    if (argsList.Count < 2) { Console.WriteLine("Usage: spindle spec selftest | spec eval [workspace-root] [--model <name>] [--no-model]"); return 2; }
+    if (argsList[1] == "selftest") return SpecSelfTest.Run();
+    if (argsList[1] == "eval")
+    {
+        var ws = argsList.Count > 2 && !argsList[2].StartsWith("--")
+            ? Path.GetFullPath(argsList[2]) : Directory.GetCurrentDirectory();
+        var mi = argsList.IndexOf("--model");
+        var model = mi >= 0 && mi + 1 < argsList.Count ? argsList[mi + 1] : "spindle-qwen3-4b";
+        IModelGateway? gw = argsList.Contains("--no-model") ? null
+            : new OllamaGateway(model: model);
+        return await SpecSelfTest.EvalAsync(ws, gw, model, CancellationToken.None);
+    }
+    Console.WriteLine("Usage: spindle spec selftest | spec eval [workspace-root] [--model <name>] [--no-model]");
+    return 2;
+}
 
 // Phase 4g triage station self-test + golden eval.
 if (argsList[0] == "triage")
@@ -462,6 +485,72 @@ if (argsList[0] == "ticket")
                     (r.Applied
                         ? $"\nApplied: triage Completed, next={r.NextStation ?? "done"}, packet={r.HandoffPacketRef}"
                         : "\nDry run / already triaged: ticket unchanged."));
+                return 0;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(ex.Message);
+                return 1;
+            }
+        }
+        case "spec":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            var model = Opt("--model", "spindle-qwen3-4b");
+            IModelGateway? gw = argsList.Contains("--no-model") ? null
+                : new OllamaGateway(model: model);
+            try
+            {
+                var r = await SpecStation.RunAsync(workspace, argsList[3], gw, model,
+                    dryRun: argsList.Contains("--dry-run"),
+                    force: argsList.Contains("--force"), CancellationToken.None);
+                Emit(r,
+                    $"Spec {r.TicketId}: {r.Status} via {r.Model}\n" +
+                    $"Chosen: {r.ChosenOption} (options {r.Options}) coverage " +
+                    $"{r.ChecksCovered}/{r.ChecksTotal} executable {r.ExecutableRatio:P0}\n" +
+                    string.Join("\n", r.Evidence.Select(e => $"  evidence: {e}")) +
+                    (r.OpenQuestions.Count > 0
+                        ? "\nOpen questions (blocking):\n" +
+                          string.Join("\n", r.OpenQuestions.Select(q => $"  ? {q}")) : "") +
+                    (r.Applied
+                        ? $"\nDraft: {r.SpecRef} hash {r.SpecHash[..12]}\n" +
+                          $"Approve plan: spindle ticket spec-approve . {r.TicketId} --confirm {r.SpecHash[..12]}"
+                        : "\nDry run: nothing written."));
+                return r.Status == "validation-failed" ? 1 : 0;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(ex.Message);
+                return 1;
+            }
+        }
+        case "spec-approve":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            try
+            {
+                var r = SpecStation.Approve(workspace, argsList[3],
+                    Opt("--confirm", ""));
+                Emit(r, $"Plan approved: {r.TicketId} spec hash {r.SpecHash[..12]} " +
+                        $"(exact-hash bound), next={r.NextStation ?? "done"}");
+                return 0;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(ex.Message);
+                return 1;
+            }
+        }
+        case "spec-sendback":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            try
+            {
+                var r = SpecStation.SendBack(workspace, argsList[3],
+                    Opt("--reason", "sent back for revision"));
+                Emit(r, $"Spec sent back: {r.TicketId}, packet superseded, " +
+                        $"approval invalidated, next={r.NextStation ?? "done"}. " +
+                        "Redraft: spindle ticket spec . " + r.TicketId + " --force");
                 return 0;
             }
             catch (InvalidOperationException ex)

@@ -502,7 +502,15 @@ async function showTicket(id){WORKSEL=id;
    <button class="primary" data-testid="work-assess-apply" aria-label="Apply entry assessment" onclick="assessTicket(true)">Apply assessment</button>
    <button class="primary" data-testid="work-triage-run" aria-label="Run triage station" onclick="triageTicket(false)">Run triage</button>
    <button class="primary" data-testid="work-triage-dry" aria-label="Preview triage" onclick="triageTicket(true)">Preview triage</button>
+   <button class="primary" data-testid="work-spec-run" aria-label="Run spec station" onclick="specTicket(false)">Run spec</button>
+   <button class="primary" data-testid="work-spec-dry" aria-label="Preview spec draft" onclick="specTicket(true)">Preview spec</button>
+   <button class="primary" data-testid="work-spec-view" aria-label="View spec markdown" onclick="viewSpec()">View spec</button>
    <button class="primary" data-testid="work-resume" aria-label="Resume report" onclick="resumeTicket()">Resume report</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+   <input id="spec-confirm" data-testid="work-spec-confirm" aria-label="Spec hash prefix to approve" placeholder="spec hash prefix (from Run/View spec)" style="min-width:280px">
+   <button class="primary" data-testid="work-spec-approve" aria-label="Approve plan at exact spec hash" onclick="approveSpec()">Approve plan (hash-bound)</button>
+   <button class="primary" data-testid="work-spec-sendback" aria-label="Send spec back" onclick="sendBackSpec()">Send back</button>
   </div>
   <div class="term" id="work-action-out" style="margin-top:12px">Assess or resume from here — same engine as the CLI.</div></div>`;
  $('work-detail').scrollIntoView({behavior:'smooth'});}
@@ -529,6 +537,44 @@ async function triageTicket(dryRun){if(!WORKSEL)return;
   ((r.questions||[]).length?'\nQuestions (Needs me):\n'+r.questions.map(q=>'  ? '+q).join('\n'):'')+
   (r.applied?`\nApplied: triage Completed, next=${r.nextStation??'done'}`:'\nPreview / already triaged: ticket unchanged.');
  if(r.applied){await loadWork();await showTicket(WORKSEL);}
+ $('work-action-out').textContent=out;}
+async function specTicket(dryRun){if(!WORKSEL)return;
+ $('work-action-out').textContent='Running spec'+(dryRun?' preview':'')+'…';
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/spec',
+  {method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({dryRun})})).json();
+ const out=r.error?('error: '+r.error):
+  `Spec: ${r.status} via ${r.model}\nChosen: ${r.chosenOption} (options ${r.options}) `+
+  `coverage ${r.checksCovered}/${r.checksTotal} executable ${Math.round(r.executableRatio*100)}%\n`+
+  (r.evidence||[]).map(e=>'  evidence: '+e).join('\n')+
+  ((r.openQuestions||[]).length?'\nOpen questions (blocking):\n'+r.openQuestions.map(q=>'  ? '+q).join('\n'):'')+
+  (r.applied?`\nDraft ${r.specRef} hash ${String(r.specHash).slice(0,12)} — approve below with that prefix.`
+            :'\nPreview: nothing written.');
+ if(r.applied&&r.specHash)$('spec-confirm').value=String(r.specHash).slice(0,12);
+ if(r.applied){await loadWork();await showTicket(WORKSEL);
+  $('spec-confirm').value=String(r.specHash).slice(0,12);}
+ $('work-action-out').textContent=out;}
+async function viewSpec(){if(!WORKSEL)return;
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/spec')).json();
+ if(r.error||!r.exists){$('work-action-out').textContent='No spec draft yet — Run spec first.';return;}
+ $('spec-confirm').value=String(r.specHash).slice(0,12);
+ $('work-action-out').textContent=`${r.specRef} hash ${String(r.specHash).slice(0,12)}\n\n`+r.markdown;}
+async function approveSpec(){if(!WORKSEL)return;
+ const confirm=$('spec-confirm').value.trim();
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/spec-approve',
+  {method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({confirm})})).json();
+ const out=r.error?('error: '+r.error):
+  `Plan approved at exact spec hash ${String(r.specHash).slice(0,12)}, next=${r.nextStation??'done'}`;
+ if(!r.error){await loadWork();await showTicket(WORKSEL);}
+ $('work-action-out').textContent=out;}
+async function sendBackSpec(){if(!WORKSEL)return;
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/spec-sendback',
+  {method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({reason:'sent back from Work UI'})})).json();
+ const out=r.error?('error: '+r.error):
+  `Spec sent back: packet superseded, approval invalidated, next=${r.nextStation??'done'}. Run spec to redraft.`;
+ if(!r.error){await loadWork();await showTicket(WORKSEL);}
  $('work-action-out').textContent=out;}
 async function resumeTicket(){if(!WORKSEL)return;
  const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/resume',

@@ -175,6 +175,10 @@ public static class UiServer
     /// POST /api/tickets/<id>/assess      deterministic entry assessment
     /// POST /api/tickets/<id>/resume      resume report from ticket alone
     /// POST /api/tickets/<id>/triage      triage station (Phase 4g)
+    /// POST /api/tickets/<id>/spec        spec draft (Phase 4h)
+    /// GET  /api/tickets/<id>/spec        view spec markdown + hash
+    /// POST /api/tickets/<id>/spec-approve  hash-bound plan approval
+    /// POST /api/tickets/<id>/spec-sendback send-back, packet superseded
     private static async Task TicketRouteAsync(
         HttpListenerContext ctx, string workspace, string path, CancellationToken ct)
     {
@@ -229,6 +233,50 @@ public static class UiServer
                 var result = await WorkQueue.Triage(workspace, id, dryRun, force, ct);
                 if (result is null) await NotFoundTicket(ctx, id);
                 else await JsonAsync(ctx, result);
+            }
+            else if (action == "spec" && ctx.Request.HttpMethod == "GET")
+            {
+                var view = WorkQueue.SpecView(workspace, id);
+                if (view is null) await NotFoundTicket(ctx, id);
+                else await JsonAsync(ctx, view);
+            }
+            else if (action is "spec" or "spec-approve" or "spec-sendback"
+                     && ctx.Request.HttpMethod == "POST")
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                var body = await reader.ReadToEndAsync(ct);
+                var dryRun = false; var force = false;
+                string confirm = "", reason = "sent back for revision";
+                if (body.Trim().Length > 0)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    var r = doc.RootElement;
+                    dryRun = r.TryGetProperty("dryRun", out var d) &&
+                             d.ValueKind == JsonValueKind.True;
+                    force = r.TryGetProperty("force", out var f) &&
+                            f.ValueKind == JsonValueKind.True;
+                    if (r.TryGetProperty("confirm", out var c) &&
+                        c.ValueKind == JsonValueKind.String)
+                        confirm = c.GetString() ?? "";
+                    if (r.TryGetProperty("reason", out var rs) &&
+                        rs.ValueKind == JsonValueKind.String)
+                        reason = rs.GetString() ?? reason;
+                }
+                try
+                {
+                    var result = action switch
+                    {
+                        "spec" => await WorkQueue.Spec(workspace, id, dryRun, force, ct),
+                        "spec-approve" => WorkQueue.SpecApprove(workspace, id, confirm),
+                        _ => WorkQueue.SpecSendBack(workspace, id, reason),
+                    };
+                    if (result is null) await NotFoundTicket(ctx, id);
+                    else await JsonAsync(ctx, result);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    await JsonAsync(ctx, new { error = ex.Message });
+                }
             }
             else if (action == "resume" && ctx.Request.HttpMethod == "POST")
             {
