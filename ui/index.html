@@ -51,6 +51,43 @@ background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
 .station .statusdetail{color:var(--muted);font-size:12px}
 .station details{font-size:12.5px;color:var(--muted);line-height:1.5}
 .station summary{cursor:pointer;color:var(--accent);font-size:12.5px}
+
+/* Factory train timeline: one sequential box, past / current / next */
+.train-summary{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin:0 0 10px;font-size:14px}
+.train-summary .prog{font-size:20px;font-weight:700}
+.train-legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px;color:var(--muted);font-size:13px}
+.train-legend .sw{display:inline-flex;align-items:center;gap:6px}
+.train-legend .dotmark{width:20px;height:20px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
+.dotmark.past{background:var(--green);color:#08130d}.dotmark.current{background:var(--amber);color:#171106;box-shadow:0 0 0 3px rgba(224,168,60,.35)}
+.dotmark.next{background:transparent;color:var(--muted);border:1.5px dashed #4a5468}
+.train-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:14px}
+.train-scroll{overflow-x:auto;padding:16px 18px 18px;scrollbar-width:thin}
+.train{display:grid;grid-template-columns:repeat(14,168px);column-gap:28px;row-gap:10px;width:max-content;position:relative}
+.phase-band{text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);border-bottom:2px solid var(--line);padding-bottom:6px}
+.carriage{position:relative;height:178px;text-align:left;background:var(--panel2);color:var(--text);border:1.5px solid var(--line);border-radius:12px;padding:34px 12px 12px;cursor:pointer;display:flex;flex-direction:column;gap:5px;font:inherit}
+.carriage::before{content:"";position:absolute;top:15px;left:-29px;right:-29px;height:2px;background:#39435a;z-index:0}
+.carriage:first-of-type::before{left:50%}
+.carriage:last-of-type::before{right:50%}
+.carriage::after{content:"›";position:absolute;top:4px;right:-24px;color:#5b6a86;font-size:20px;font-weight:700;z-index:1}
+.carriage:last-of-type::after{content:""}
+.carriage .marker{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:22px;height:22px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;z-index:2;background:var(--panel)}
+.carriage.past{border-color:#1f4d36;background:#101a15}
+.carriage.past .marker{background:var(--green);color:#08130d}
+.carriage.current{border-color:var(--amber);background:#1d1a10;box-shadow:0 0 0 2px rgba(224,168,60,.45);animation:trainpulse 2s ease-in-out infinite}
+.carriage.current .marker{background:var(--amber);color:#171106}
+@keyframes trainpulse{0%,100%{box-shadow:0 0 0 2px rgba(224,168,60,.45)}50%{box-shadow:0 0 0 6px rgba(224,168,60,.18)}}
+@media (prefers-reduced-motion:reduce){.carriage.current{animation:none}}
+.carriage.next{border-style:dashed;border-color:#39435a;color:var(--muted);background:transparent}
+.carriage.next .marker{border:1.5px dashed #4a5468;color:var(--muted)}
+.carriage.selected{outline:2px solid var(--accent);outline-offset:2px}
+.carriage .ord{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.carriage .nm{font-weight:650;font-size:14.5px;line-height:1.25;min-height:36px}
+.carriage .meta{font-size:12px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.carriage .foot{margin-top:auto}
+.train-detail{border-top:1px solid var(--line);padding:16px 18px}
+.train-detail h3{margin:0 0 4px;font-size:16px;text-transform:none;letter-spacing:0;color:var(--text)}
+.train-detail .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px;margin-top:10px;font-size:13px;line-height:1.5;color:var(--muted)}
+.train-detail b{color:var(--text)}
 .prov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:12px}
 .prov{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
 .prov .provhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -130,7 +167,16 @@ show their evidence, never invisible. Same tickets as <span class="state">spindl
 A station without a measurable gate never runs autonomously; autonomy ceiling is draft-PR-only
 until a station holds its gate 50 consecutive runs. Built stations carry measured scores;
 candidates are honest plans, not capability.</p>
-<div class="line" id="factory-line" data-testid="factory-line">loading stations…</div>
+<div class="train-summary" id="factory-summary" data-testid="factory-summary">loading stations…</div>
+<div class="train-legend" data-testid="factory-legend" aria-label="Timeline legend">
+<span class="sw"><span class="dotmark past">✓</span> Past — built, gate measured</span>
+<span class="sw"><span class="dotmark current">▶</span> Current — build frontier</span>
+<span class="sw"><span class="dotmark next">…</span> Next todo — numbered in order</span>
+<span class="sw">Click a carriage for its contract. Scroll sideways on narrow screens →</span></div>
+<div class="train-box" data-testid="factory-train-box">
+<div class="train-scroll"><div class="train" id="factory-line" data-testid="factory-line" role="listbox" aria-label="Station timeline, past current and next">loading stations…</div></div>
+<div class="train-detail" id="factory-detail" data-testid="factory-detail" aria-live="polite">Select a station carriage.</div>
+</div>
 <div class="subtabs" role="tablist" aria-label="factory sections"><button role="tab" data-testid="factory-tab-stations" aria-selected="true" onclick="showSub('factory','panel-stations',this)">Stations</button><button role="tab" data-testid="factory-tab-tasks" aria-selected="false" onclick="showSub('factory','panel-tasks',this)">Tasks</button><button role="tab" data-testid="factory-tab-terminal" aria-selected="false" onclick="showSub('factory','panel-terminal',this)">Terminal</button><button role="tab" data-testid="factory-tab-results" aria-selected="false" onclick="showSub('factory','panel-results',this)">Results & Traces</button><button role="tab" data-testid="factory-tab-commands" aria-selected="false" onclick="showSub('factory','panel-commands',this)">Commands</button><button role="tab" data-testid="factory-tab-requirements" aria-selected="false" onclick="showSub('factory','panel-requirements',this)">Market Requirements</button></div>
 <div id="panel-stations" class="subview active" data-testid="panel-stations"><p class="hint">Small stations, narrow contracts, deterministic verifiers.</p>
 <div class="grid" id="station-grid"></div></div>
@@ -533,20 +579,46 @@ async function loadHome(){try{const h=await(await fetch('/api/home')).json();
   ?'Configured local model matches the Brain default.'
   :`Configured local model is <b>${esc(h.setup.localModel)}</b>; Brain default is <b>${esc(h.setup.defaultLocalModel)}</b> — change it in Routing and save.`;
  }catch(e){$('home-next').textContent='Home summary unavailable: '+e;}}
+let STATIONS=[];
+function selectStation(id){const x=STATIONS.find(y=>y.id===id);if(!x)return;
+ document.querySelectorAll('.carriage').forEach(c=>{
+  const on=c.dataset.id===id;c.classList.toggle('selected',on);
+  c.setAttribute('aria-selected',on?'true':'false');});
+ const stateLabel=x.state==='past'?'Past — built':x.state==='current'?'Current — build frontier':'Next todo #'+x.todoNumber;
+ $('factory-detail').innerHTML=`<h3>${x.order}. ${esc(x.name)} <span class="pill ${x.built?'built':'candidate'}">${esc(stateLabel)}</span></h3>
+ <div class="ev">${esc(x.group)} · ${esc(x.status)} · ${esc(x.purpose)}</div>
+ ${x.measuredScore?`<div class="score" style="margin-top:6px">${esc(x.measuredScore)}</div>`:''}
+ <div class="cols">
+ <div><b>Input</b> ${esc(x.input)}</div><div><b>Output</b> ${esc(x.output)}</div>
+ <div><b>Verifier</b> ${esc(x.verifier)}</div><div><b>Gate</b> ${esc(x.gate)}</div>
+ <div><b>Entry</b> ${esc(x.entryCriteria)}</div><div><b>Exit</b> ${esc(x.exitCriteria)}</div>
+ <div><b>Eval</b> ${esc(x.evalSuite)}</div><div><b>Autonomy</b> ${esc(x.autonomy)}</div>
+ <div><b>Review</b> ${esc(x.reviewPolicy)}</div><div><b>Routing</b> ${esc(x.routing)}</div></div>`;}
 async function loadStations(){try{const s=await(await fetch('/api/stations')).json();
- $('factory-line').innerHTML=s.stations.map(x=>{
-  const built=x.status.startsWith('Built');
-  const short=built?'Built':'Candidate';
-  const detail=x.status.replace(/^(Built|Candidate)\s*/,'').replace(/^\(|\)$/g,'');
-  return `<div class="station${x.built?' built':''}" data-testid="factory-station-${esc(x.id)}">
-   <div class="phase">${esc(x.group)}</div><div class="nm">${esc(x.name)}</div>
-   <div class="purpose" title="${esc(x.purpose)}">${esc(x.purpose)}</div>
-   <div class="statusrow"><span class="pill ${built?'built':'candidate'}">${short}</span>${detail?`<span class="statusdetail">${esc(detail)}</span>`:''}</div>
-   ${x.measuredScore?`<div class="score">${esc(x.measuredScore)}</div>`:''}
-   <div class="gate">gate: ${esc(x.gate)}</div>
-   <details><summary>Contract &amp; details</summary>
-   <div><b>input</b> ${esc(x.input)}<br><b>output</b> ${esc(x.output)}<br><b>verifier</b> ${esc(x.verifier)}<br><b>entry</b> ${esc(x.entryCriteria)}<br><b>exit</b> ${esc(x.exitCriteria)}<br><b>eval</b> ${esc(x.evalSuite)}<br><b>autonomy</b> ${esc(x.autonomy)}<br><b>review</b> ${esc(x.reviewPolicy)}<br><b>routing</b> ${esc(x.routing)}</div></details></div>`;}).join('')
-  +`<div class="ev" style="grid-column:1/-1">Process gates after stations: ${s.processGates.map(esc).join(' → ')}</div>`;
+ STATIONS=s.stations;
+ $('factory-summary').innerHTML=`<span class="prog">${s.builtCount}/${s.totalCount} built</span>
+ <span>Past <b class="ok">${s.pastCount}</b> · Current <b class="warn">${esc(s.currentName??'—')}</b> · Next todo <b>${s.nextCount}</b></span>
+ <span class="ev">${esc(s.currentReason)} Next three: ${s.nextThree.map(esc).join(' → ')}</span>`;
+ const bands=[];for(const x of s.stations){const last=bands[bands.length-1];
+  if(last&&last.group===x.group)last.count++;else bands.push({group:x.group,count:1});}
+ $('factory-line').innerHTML=
+  bands.map(b=>`<div class="phase-band" data-testid="factory-phase-${esc(b.group.toLowerCase())}" style="grid-column:span ${b.count}">${esc(b.group)}</div>`).join('')
+  +s.stations.map(x=>{
+   const marker=x.state==='past'?'✓':x.state==='current'?'▶':x.todoNumber;
+   const pill=x.state==='past'?'Built':x.state==='current'?'Current':'Todo '+x.todoNumber;
+   const meta=x.measuredScore||x.gate;
+   return `<button type="button" class="carriage ${x.state}" data-id="${esc(x.id)}" data-testid="factory-station-${esc(x.id)}"
+    role="option" aria-selected="false" ${x.state==='current'?'aria-current="true"':''}
+    aria-label="${x.order}. ${esc(x.name)}, ${esc(x.state)}" onclick="selectStation('${esc(x.id)}')">
+    <span class="marker">${marker}</span>
+    <span class="ord">#${x.order} · ${esc(x.group)}</span>
+    <span class="nm">${esc(x.name)}</span>
+    <span class="meta" title="${esc(meta)}">${esc(meta)}</span>
+    <span class="foot"><span class="pill ${x.built?'built':'candidate'}">${pill}</span></span>
+    </button>`;}).join('');
+ selectStation(s.currentId??s.stations[0].id);
+ const cur=document.querySelector('.carriage.current');
+ if(cur)cur.scrollIntoView({block:'nearest',inline:'center'});
  }catch(e){$('factory-line').textContent='Stations unavailable: '+e;}}
 async function loadConnect(){try{const c=await(await fetch('/api/connect')).json();
  const b=$('connect-badge');b.textContent=c.degradedCount;b.hidden=c.degradedCount===0;

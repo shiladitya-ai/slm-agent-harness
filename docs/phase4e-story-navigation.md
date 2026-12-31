@@ -87,3 +87,17 @@ degraded providers (contract providers are planned work, reported as
 contractCount), so it no longer shows 6 with an amber health dot for
 planned adapters; content is capped at 1440px and centered so wide
 screens do not leave it huddled left.
+
+## Factory train timeline (2026-12-30, user direction)
+
+Factory stations are one sequential train box, not a card grid:
+carriages in catalog order on a single track with direction arrows,
+phase bands (Intake/Build/Assurance/Ship) above their segments,
+horizontal scroll on narrow screens. State language: **Past** = built
+(green check), **Current** = first unbuilt station in catalog sequence
+(amber, pulsing ring, aria-current — today Triage), **Next todo** =
+later unbuilt stations (dashed outline, numbered in order). Header
+summarizes built count, current station with reasoning, next three
+todo. Clicking a carriage shows its full contract in one detail panel
+below the train. Derivation lives in StorySummary.Stations()
+(state/order/todoNumber), self-tested.

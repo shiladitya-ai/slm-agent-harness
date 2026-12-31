@@ -132,6 +132,18 @@ public static class WorkQueueSelfTest
                 connect.GetProperty("categories").GetArrayLength() == 5 &&
                 connect.GetProperty("degradedCount").GetInt32() == 0 &&
                 connect.GetProperty("contractCount").GetInt32() == 5);
+            Check("factory train: past/current/next derived deterministically",
+                stations.GetProperty("pastCount").GetInt32() == 4 &&
+                stations.GetProperty("currentCount").GetInt32() == 1 &&
+                stations.GetProperty("nextCount").GetInt32() == 9 &&
+                stations.GetProperty("currentId").GetString() == "triage" &&
+                stations.GetProperty("nextThree").GetArrayLength() == 3 &&
+                stations.GetProperty("stations").EnumerateArray()
+                    .Count(x => x.GetProperty("state").GetString() == "current") == 1 &&
+                stations.GetProperty("stations").EnumerateArray()
+                    .Where(x => x.GetProperty("state").GetString() == "next")
+                    .Select(x => x.GetProperty("todoNumber").GetInt32())
+                    .SequenceEqual(Enumerable.Range(1, 9)));
             Check("factory: station payload carries full contract",
                 stations.GetProperty("stations").EnumerateArray().All(x =>
                     x.GetProperty("input").GetString()!.Length > 0 &&
@@ -176,7 +188,8 @@ public static class WorkQueueSelfTest
                      "connect-badge", "footer-palette", "footer-terminal",
                      "footer-settings", "health-dot", "palette", "palette-input",
                      "home-needs-count", "home-readiness", "home-next-step",
-                     "home-setup", "factory-line", "connect-list",
+                     "home-setup", "factory-line", "factory-summary", "factory-legend",
+                     "factory-train-box", "factory-detail", "connect-list",
                      "factory-tab-stations", "factory-tab-tasks", "factory-tab-terminal",
                      "factory-tab-results", "factory-tab-commands", "factory-tab-requirements",
                      "brain-tab-models", "brain-tab-routing", "brain-tab-memory",
@@ -191,13 +204,18 @@ public static class WorkQueueSelfTest
             System.Text.RegularExpressions.Regex.Matches(html, "class=\"badge\"").Count == 2);
         Check("ui: header model label is spindle-qwen3-4b",
             html.Contains("SLM Agent Harness · local spindle-qwen3-4b"));
-        Check("ui polish: station grid min 248px, no flex arrows",
-            html.Contains("minmax(248px,1fr)") && !html.Contains("class=\"arrow\""));
-        Check("ui polish: status pill single-line short label",
-            html.Contains("white-space:nowrap") && html.Contains("const short=built?'Built':'Candidate'"));
-        Check("ui polish: purpose clamped, details expandable",
-            html.Contains("-webkit-line-clamp:2") && html.Contains("Contract &amp; details"));
-        Check("ui polish: contract expand renders real contract fields",
+        Check("factory train: single train box, sequential carriages",
+            html.Contains("factory-train-box") && html.Contains("class=\"carriage ${x.state}\"") &&
+            html.Contains("grid-template-columns:repeat(14,168px)") &&
+            html.Contains("overflow-x:auto"));
+        Check("factory train: past/current/next visual language + legend",
+            html.Contains(".carriage.past") && html.Contains(".carriage.current") &&
+            html.Contains(".carriage.next") && html.Contains("Past — built") &&
+            html.Contains("Current — build frontier") && html.Contains("Next todo"));
+        Check("factory train: phase bands + aria-current + detail panel",
+            html.Contains("phase-band") && html.Contains("aria-current") &&
+            html.Contains("selectStation") && html.Contains("factory-detail"));
+        Check("factory train: contract detail renders real fields",
             html.Contains("esc(x.input)") && html.Contains("esc(x.verifier)") &&
             html.Contains("esc(x.evalSuite)") && html.Contains("esc(x.reviewPolicy)"));
         Check("ui polish: content capped and centered, not left-huddled",

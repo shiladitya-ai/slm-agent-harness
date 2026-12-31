@@ -84,23 +84,56 @@ public static class StorySummary
         };
     }
 
-    /// Factory: the 14-station catalog as a production line.
-    public static object Stations() => new
+    /// Factory: the 14-station catalog as one sequential train timeline.
+    /// State is derived deterministically from catalog status: Built = past,
+    /// the first unbuilt station in catalog order = current frontier,
+    /// every later unbuilt station = next todo (numbered in order).
+    public static object Stations()
     {
-        stations = StationCatalog.All.Select(s => new
+        var all = StationCatalog.All;
+        var currentIndex = -1;
+        for (var i = 0; i < all.Count; i++)
+            if (!all[i].Status.StartsWith("Built")) { currentIndex = i; break; }
+        var todo = 0;
+        var stations = all.Select((s, i) =>
         {
-            id = s.Id, name = s.Name, group = s.Group, purpose = s.Purpose,
-            input = s.InputContract, output = s.OutputContract,
-            verifier = s.DeterministicVerifier,
-            entryCriteria = s.EntryCriteria, exitCriteria = s.ExitCriteria,
-            evalSuite = s.EvalSuite, gate = s.Gate,
-            autonomy = s.Autonomy, reviewPolicy = s.ReviewPolicy,
-            routing = s.RoutingDefault, status = s.Status,
-            measuredScore = s.MeasuredScore,
-            built = s.Status.StartsWith("Built"),
-        }).ToArray(),
-        processGates = StationCatalog.ProcessGates,
-    };
+            var built = s.Status.StartsWith("Built");
+            var state = built ? "past" : i == currentIndex ? "current" : "next";
+            return new
+            {
+                id = s.Id, name = s.Name, group = s.Group, purpose = s.Purpose,
+                input = s.InputContract, output = s.OutputContract,
+                verifier = s.DeterministicVerifier,
+                entryCriteria = s.EntryCriteria, exitCriteria = s.ExitCriteria,
+                evalSuite = s.EvalSuite, gate = s.Gate,
+                autonomy = s.Autonomy, reviewPolicy = s.ReviewPolicy,
+                routing = s.RoutingDefault, status = s.Status,
+                measuredScore = s.MeasuredScore,
+                built,
+                order = i + 1,
+                state,
+                todoNumber = state == "next" ? ++todo : 0,
+            };
+        }).ToArray();
+        var current = currentIndex >= 0 ? all[currentIndex] : null;
+        return new
+        {
+            stations,
+            processGates = StationCatalog.ProcessGates,
+            builtCount = stations.Count(x => x.built),
+            totalCount = stations.Length,
+            pastCount = stations.Count(x => x.state == "past"),
+            currentCount = stations.Count(x => x.state == "current"),
+            nextCount = stations.Count(x => x.state == "next"),
+            currentId = current?.Id,
+            currentName = current?.Name,
+            currentReason = current is null
+                ? "All stations built."
+                : "First unbuilt station in catalog sequence — the build frontier.",
+            nextThree = stations.Where(x => x.state == "next")
+                .Take(3).Select(x => x.name).ToArray(),
+        };
+    }
 
     /// Connect: providers by category, honest status per adapter.
     /// built = adapter implemented and self-tested; contract = interface
