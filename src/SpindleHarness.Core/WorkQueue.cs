@@ -168,6 +168,24 @@ public static class WorkQueue
         };
     }
 
+    /// Phase 4g triage from the UI: same engine as CLI ticket triage.
+    /// Model from harness config; unavailable model = labelled fallback.
+    public static async Task<object?> Triage(string workspace, string ticketId,
+        bool dryRun, bool force, CancellationToken ct)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        var config = HarnessConfig.Load(workspace);
+        var r = await TriageStation.RunAsync(workspace, ticketId,
+            config.BuildGateway(), config.LocalModel, dryRun, force, ct);
+        return new
+        {
+            r.TicketId, r.Category, r.RiskSuggested, r.RiskFinal, r.Route,
+            r.Confidence, r.Rationale, r.Questions, r.DuplicateOf,
+            r.DuplicateSimilarity, r.Underspecified, r.UsedFallback, r.Model,
+            r.Evidence, r.Applied, r.NextStation, r.HandoffPacketRef,
+        };
+    }
+
     public static object? ResumeReport(string workspace, string ticketId)
     {
         var store = new TicketStore(workspace);

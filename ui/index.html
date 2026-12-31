@@ -500,6 +500,8 @@ async function showTicket(id){WORKSEL=id;
   <div class="row" style="margin-top:10px">
    <button class="primary" data-testid="work-assess-preview" aria-label="Preview entry assessment" onclick="assessTicket(false)">Preview assessment</button>
    <button class="primary" data-testid="work-assess-apply" aria-label="Apply entry assessment" onclick="assessTicket(true)">Apply assessment</button>
+   <button class="primary" data-testid="work-triage-run" aria-label="Run triage station" onclick="triageTicket(false)">Run triage</button>
+   <button class="primary" data-testid="work-triage-dry" aria-label="Preview triage" onclick="triageTicket(true)">Preview triage</button>
    <button class="primary" data-testid="work-resume" aria-label="Resume report" onclick="resumeTicket()">Resume report</button>
   </div>
   <div class="term" id="work-action-out" style="margin-top:12px">Assess or resume from here — same engine as the CLI.</div></div>`;
@@ -515,6 +517,19 @@ async function assessTicket(apply){if(!WORKSEL)return;
   (r.blockedSkips.length?'\n'+r.blockedSkips.map(x=>`  skip BLOCKED ${x.station}: ${x.reason}`).join('\n'):'')+
   (r.applied?'\nApplied to ticket.':'\nPreview only — nothing changed.');
  if(r.applied){await loadWork();await showTicket(WORKSEL);}}
+async function triageTicket(dryRun){if(!WORKSEL)return;
+ $('work-action-out').textContent='Running triage'+(dryRun?' preview':'')+'…';
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/triage',
+  {method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({dryRun})})).json();
+ const out=r.error?('error: '+r.error):
+  `Triage: category=${r.category} risk=${r.riskFinal} (suggested ${r.riskSuggested}) route=${r.route} confidence=${Number(r.confidence).toFixed(2)} via ${r.model}\n`+
+  `Rationale: ${r.rationale}\n`+
+  (r.evidence||[]).map(e=>'  evidence: '+e).join('\n')+
+  ((r.questions||[]).length?'\nQuestions (Needs me):\n'+r.questions.map(q=>'  ? '+q).join('\n'):'')+
+  (r.applied?`\nApplied: triage Completed, next=${r.nextStation??'done'}`:'\nPreview / already triaged: ticket unchanged.');
+ if(r.applied){await loadWork();await showTicket(WORKSEL);}
+ $('work-action-out').textContent=out;}
 async function resumeTicket(){if(!WORKSEL)return;
  const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/resume',
   {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();

@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 1 || argsList[0] is not ("intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("triage" or "intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -29,11 +29,32 @@ if (argsList.Count < 1 || argsList[0] is not ("intake" or "work" or "repo" or "s
     Console.WriteLine("       spindle work selftest [workspace-root]");
     Console.WriteLine("       spindle intake github <owner/repo> [--label spindle] [--assignee <login>] [--workspace .] [--apply] [--json]");
     Console.WriteLine("       spindle intake list [--workspace .] [--json] | spindle intake selftest");
+    Console.WriteLine("       spindle ticket triage <workspace-root> <ticket-id> [--model spindle-qwen3-4b] [--dry-run] [--no-model] [--force] [--json]");
+    Console.WriteLine("       spindle triage selftest | spindle triage eval [workspace-root] [--model <name>] [--no-model]");
     return 2;
 }
 
 
 
+
+// Phase 4g triage station self-test + golden eval.
+if (argsList[0] == "triage")
+{
+    if (argsList.Count < 2) { Console.WriteLine("Usage: spindle triage selftest | triage eval [workspace-root] [--model <name>] [--no-model]"); return 2; }
+    if (argsList[1] == "selftest") return TriageSelfTest.Run();
+    if (argsList[1] == "eval")
+    {
+        var ws = argsList.Count > 2 && !argsList[2].StartsWith("--")
+            ? Path.GetFullPath(argsList[2]) : Directory.GetCurrentDirectory();
+        var mi = argsList.IndexOf("--model");
+        var model = mi >= 0 && mi + 1 < argsList.Count ? argsList[mi + 1] : "spindle-qwen3-4b";
+        IModelGateway? gw = argsList.Contains("--no-model") ? null
+            : new OllamaGateway(model: model);
+        return await TriageSelfTest.EvalAsync(ws, gw, model, CancellationToken.None);
+    }
+    Console.WriteLine("Usage: spindle triage selftest | triage eval [workspace-root] [--model <name>] [--no-model]");
+    return 2;
+}
 
 // Phase 4f GitHub Issues intake: labelled issues -> ticket work-orders.
 // Dry-run by default (prints would-create/update, writes nothing, sends
@@ -417,6 +438,37 @@ if (argsList[0] == "ticket")
                     result.BlockedSkips.Select(b => $"  skip BLOCKED {b.Station}: {b.Reason}")) : "") +
                 (applied ? "\nApplied to ticket." : "\nNot applied. Re-run with --apply to confirm."));
             return 0;
+        }
+        case "triage":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            var model = Opt("--model", "spindle-qwen3-4b");
+            IModelGateway? gw = argsList.Contains("--no-model") ? null
+                : new OllamaGateway(model: model);
+            try
+            {
+                var r = await TriageStation.RunAsync(workspace, argsList[3], gw, model,
+                    dryRun: argsList.Contains("--dry-run"),
+                    force: argsList.Contains("--force"), CancellationToken.None);
+                Emit(r,
+                    $"Triage {r.TicketId}: category={r.Category} risk={r.RiskFinal} " +
+                    $"(suggested {r.RiskSuggested}) route={r.Route} " +
+                    $"confidence={r.Confidence:F2} via {r.Model}\n" +
+                    $"Rationale: {r.Rationale}\n" +
+                    string.Join("\n", r.Evidence.Select(e => $"  evidence: {e}")) +
+                    (r.Questions.Count > 0
+                        ? "\nQuestions (Needs me):\n" +
+                          string.Join("\n", r.Questions.Select(q => $"  ? {q}")) : "") +
+                    (r.Applied
+                        ? $"\nApplied: triage Completed, next={r.NextStation ?? "done"}, packet={r.HandoffPacketRef}"
+                        : "\nDry run / already triaged: ticket unchanged."));
+                return 0;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(ex.Message);
+                return 1;
+            }
         }
         case "resume":
         {

@@ -133,17 +133,17 @@ public static class WorkQueueSelfTest
                 connect.GetProperty("degradedCount").GetInt32() == 0 &&
                 connect.GetProperty("contractCount").GetInt32() == 4);
             Check("factory train: past/current/next derived deterministically",
-                stations.GetProperty("pastCount").GetInt32() == 4 &&
+                stations.GetProperty("pastCount").GetInt32() == 5 &&
                 stations.GetProperty("currentCount").GetInt32() == 1 &&
-                stations.GetProperty("nextCount").GetInt32() == 9 &&
-                stations.GetProperty("currentId").GetString() == "triage" &&
+                stations.GetProperty("nextCount").GetInt32() == 8 &&
+                stations.GetProperty("currentId").GetString() == "spec" &&
                 stations.GetProperty("nextThree").GetArrayLength() == 3 &&
                 stations.GetProperty("stations").EnumerateArray()
                     .Count(x => x.GetProperty("state").GetString() == "current") == 1 &&
                 stations.GetProperty("stations").EnumerateArray()
                     .Where(x => x.GetProperty("state").GetString() == "next")
                     .Select(x => x.GetProperty("todoNumber").GetInt32())
-                    .SequenceEqual(Enumerable.Range(1, 9)));
+                    .SequenceEqual(Enumerable.Range(1, 8)));
             Check("factory: station payload carries full contract",
                 stations.GetProperty("stations").EnumerateArray().All(x =>
                     x.GetProperty("input").GetString()!.Length > 0 &&
@@ -212,6 +212,9 @@ public static class WorkQueueSelfTest
             html.Contains("factory-train-box") && html.Contains("class=\"carriage ${x.state}\"") &&
             html.Contains("grid-template-columns:repeat(14,168px)") &&
             html.Contains("overflow-x:auto"));
+        Check("work: triage run/preview buttons wired",
+            html.Contains("work-triage-run") && html.Contains("work-triage-dry") &&
+            html.Contains("/triage"));
         Check("factory train: past/current/next visual language + legend",
             html.Contains(".carriage.past") && html.Contains(".carriage.current") &&
             html.Contains(".carriage.next") && html.Contains("Past — built") &&

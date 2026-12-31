@@ -174,6 +174,7 @@ public static class UiServer
     /// GET  /api/tickets/<id>             full ticket + ribbon + packets
     /// POST /api/tickets/<id>/assess      deterministic entry assessment
     /// POST /api/tickets/<id>/resume      resume report from ticket alone
+    /// POST /api/tickets/<id>/triage      triage station (Phase 4g)
     private static async Task TicketRouteAsync(
         HttpListenerContext ctx, string workspace, string path, CancellationToken ct)
     {
@@ -208,6 +209,24 @@ public static class UiServer
                     Flag("branchDiff"), Flag("ciGreen"), Flag("approvedSpec"),
                     Flag("trivial"), Flag("apply"),
                     Str("diffHash"), Str("specHash"), Str("ciHash")));
+                if (result is null) await NotFoundTicket(ctx, id);
+                else await JsonAsync(ctx, result);
+            }
+            else if (action == "triage" && ctx.Request.HttpMethod == "POST")
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                var body = await reader.ReadToEndAsync(ct);
+                var dryRun = false; var force = false;
+                if (body.Trim().Length > 0)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    var r = doc.RootElement;
+                    dryRun = r.TryGetProperty("dryRun", out var d) &&
+                             d.ValueKind == JsonValueKind.True;
+                    force = r.TryGetProperty("force", out var f) &&
+                            f.ValueKind == JsonValueKind.True;
+                }
+                var result = await WorkQueue.Triage(workspace, id, dryRun, force, ct);
                 if (result is null) await NotFoundTicket(ctx, id);
                 else await JsonAsync(ctx, result);
             }
