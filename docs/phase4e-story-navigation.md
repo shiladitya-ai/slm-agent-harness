@@ -61,10 +61,29 @@ dotnet run --project src\SpindleHarness.Cli -- work selftest .
 dotnet run --project src\SpindleHarness.Cli -- ui . 5080
 ```
 
-Expected: `Work queue self-test: ALL PASS (85/85)`. Then open
+Expected: `Work queue self-test: ALL PASS (91/91)` after the UI polish below. Then open
 http://localhost:5080/ and screenshot **Home, Work, Factory, Brain,
 Connect**: sidebar shows exactly five items, header reads
 `local spindle-qwen3-4b`, Home shows your ticket under Needs you with a
 next step, Factory shows the 14-station line, Brain → Models shows the
 tuned default, Connect lists GitHub + Azure DevOps as built and
 Boards/Pipelines/Jenkins as contract. Ctrl+K opens the palette.
+
+
+## UI polish (2026-12-30, user verdict: Factory cards clumsy)
+
+Station production line is now a responsive grid (min 248px cards),
+status is a single-line Built/Candidate pill with detail as small text,
+purpose clamps to two lines, score and gate stay compact, full
+contract text expands on click, and dangling flow arrows are gone.
+Same density pass applied to Home/Brain grids, Connect provider cards,
+and Work detail table. Visual gate: user screenshot.
+
+Pre-push audit (2026-12-30 morning): the Contract & details expand now
+renders the real catalog contract (input, output, verifier, entry/exit
+criteria, eval suite, autonomy, review policy, routing) instead of
+repeating the visible card fields; the Connect badge counts only truly
+degraded providers (contract providers are planned work, reported as
+contractCount), so it no longer shows 6 with an amber health dot for
+planned adapters; content is capped at 1440px and centered so wide
+screens do not leave it huddled left.

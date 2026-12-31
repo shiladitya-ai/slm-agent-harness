@@ -90,7 +90,10 @@ public static class StorySummary
         stations = StationCatalog.All.Select(s => new
         {
             id = s.Id, name = s.Name, group = s.Group, purpose = s.Purpose,
-            verifier = s.DeterministicVerifier, gate = s.Gate,
+            input = s.InputContract, output = s.OutputContract,
+            verifier = s.DeterministicVerifier,
+            entryCriteria = s.EntryCriteria, exitCriteria = s.ExitCriteria,
+            evalSuite = s.EvalSuite, gate = s.Gate,
             autonomy = s.Autonomy, reviewPolicy = s.ReviewPolicy,
             routing = s.RoutingDefault, status = s.Status,
             measuredScore = s.MeasuredScore,
@@ -120,7 +123,7 @@ public static class StorySummary
                         EnvPresent("GITHUB_TOKEN") ? "token env present" : "token env not set (probe still works read-only)"),
                     Provider("Azure DevOps (VSO) Repos", "built", "Draft PRs, work-item refs, PR statuses, poll-only (unsigned hooks). PAT env: AZURE_DEVOPS_PAT.",
                         EnvPresent("AZURE_DEVOPS_PAT") ? "PAT env present" : "PAT env not set"),
-                    Provider("Local Git", "degraded", "Zero-cloud default. No PR surface; evidence stays in ticket/handoff packet.", "always available"),
+                    Provider("Local Git", "built", "Zero-cloud default. No PR surface; evidence stays in ticket/handoff packet.", "always available"),
                 },
             },
             new
@@ -166,10 +169,15 @@ public static class StorySummary
             },
         };
 
+        // Contract providers are planned work, not degradation: the badge
+        // counts only providers that work with reduced capability.
         var degraded = categories
             .SelectMany(c => c.providers)
-            .Count(p => p.status != "built");
-        return new { categories, degradedCount = degraded };
+            .Count(p => p.status == "degraded");
+        var contract = categories
+            .SelectMany(c => c.providers)
+            .Count(p => p.status == "contract");
+        return new { categories, degradedCount = degraded, contractCount = contract };
 
         static dynamic Provider(string name, string status, string detail, string health) =>
             new { name, status, detail, health };

@@ -10,9 +10,9 @@ aside{width:230px;background:var(--panel);border-right:1px solid var(--line);pad
 nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--muted);
 padding:10px;border-radius:9px;cursor:pointer;font-size:14px}nav button:hover{background:var(--panel2);color:var(--text)}
 nav button.active{background:#1d2740;color:#fff}
-main{flex:1;padding:26px 32px;max-width:1100px}h1{font-size:22px;margin:0 0 4px}.hint{color:var(--muted);margin:0 0 20px;font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+main{flex:1;padding:28px 36px;max-width:1440px;width:100%;margin:0 auto}h1{font-size:22px;margin:0 0 6px}.hint{color:var(--muted);margin:0 0 18px;font-size:14px;line-height:1.55;max-width:880px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .card h3{margin:0 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .big{font-size:30px;font-weight:700}.ok{color:var(--green)}.warn{color:var(--amber)}
 .view{display:none}.view.active{display:block}
@@ -22,8 +22,9 @@ button.primary{background:var(--accent);color:#fff;border:0;padding:11px 20px;bo
 button.primary:disabled{opacity:.5}
 .term{background:#05070b;border:1px solid var(--line);border-radius:12px;padding:16px;font-family:var(--mono);
 font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto}
-.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:#1d2740;color:#bcd0ff;margin-right:6px}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+.pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;font-size:12px;line-height:1.35;background:#1d2740;color:#bcd0ff;margin-right:6px;white-space:nowrap;flex:none}
+.pill.built{background:#123324;color:#7fe0ae}.pill.candidate{background:#232a3a;color:#aeb8cc}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.45}
 th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
 a{color:var(--accent);cursor:pointer;text-decoration:none}.score{font-family:var(--mono);color:var(--green)}
 .badge{margin-left:auto;background:var(--amber);color:#111;border-radius:99px;padding:0 8px;font-size:12px;font-weight:700}
@@ -38,10 +39,21 @@ background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
 .subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.subtabs button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);padding:8px 14px;border-radius:99px;cursor:pointer;font-size:13px}
 .subtabs button[aria-selected="true"]{background:#1d2740;color:#fff}
 .subview{display:none}.subview.active{display:block}
-.line{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch;margin-bottom:16px}
-.station{flex:1 1 120px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-.station.built{border-color:#1f4d36}.station .nm{font-weight:600;font-size:14px}
-.arrow{align-self:center;color:var(--muted)}
+.line{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:12px;margin-bottom:14px}
+.station{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.station.built{border-color:#1f4d36}
+.station .phase{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.station .nm{font-weight:650;font-size:15px;line-height:1.3}
+.station .purpose{color:var(--muted);font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
+.station .score{font-size:13px;color:var(--text)}
+.station .gate{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.45}
+.station .statusrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.station .statusdetail{color:var(--muted);font-size:12px}
+.station details{font-size:12.5px;color:var(--muted);line-height:1.5}
+.station summary{cursor:pointer;color:var(--accent);font-size:12.5px}
+.prov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:12px}
+.prov{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.prov .provhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 footer.navfoot{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px}
 footer.navfoot button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13px}
 footer.navfoot button:hover{background:var(--panel2);color:var(--text)}
@@ -522,24 +534,28 @@ async function loadHome(){try{const h=await(await fetch('/api/home')).json();
   :`Configured local model is <b>${esc(h.setup.localModel)}</b>; Brain default is <b>${esc(h.setup.defaultLocalModel)}</b> — change it in Routing and save.`;
  }catch(e){$('home-next').textContent='Home summary unavailable: '+e;}}
 async function loadStations(){try{const s=await(await fetch('/api/stations')).json();
- $('factory-line').innerHTML=s.stations.map((x,i)=>
-  `${i?'<span class="arrow">→</span>':''}<div class="station${x.built?' built':''}" data-testid="factory-station-${esc(x.id)}">
-   <div class="ev">${esc(x.group)}</div><div class="nm">${esc(x.name)}</div>
-   <div class="ev">${esc(x.purpose)}</div>
-   <div style="margin-top:6px"><span class="pill">${esc(x.status)}</span></div>
-   ${x.measuredScore?`<div class="ev" style="margin-top:6px">${esc(x.measuredScore)}</div>`:''}
-   <div class="ev" style="margin-top:6px">gate: ${esc(x.gate)}</div></div>`).join('')
-  +`<div class="ev" style="flex-basis:100%">Process gates after stations: ${s.processGates.map(esc).join(' → ')}</div>`;
+ $('factory-line').innerHTML=s.stations.map(x=>{
+  const built=x.status.startsWith('Built');
+  const short=built?'Built':'Candidate';
+  const detail=x.status.replace(/^(Built|Candidate)\s*/,'').replace(/^\(|\)$/g,'');
+  return `<div class="station${x.built?' built':''}" data-testid="factory-station-${esc(x.id)}">
+   <div class="phase">${esc(x.group)}</div><div class="nm">${esc(x.name)}</div>
+   <div class="purpose" title="${esc(x.purpose)}">${esc(x.purpose)}</div>
+   <div class="statusrow"><span class="pill ${built?'built':'candidate'}">${short}</span>${detail?`<span class="statusdetail">${esc(detail)}</span>`:''}</div>
+   ${x.measuredScore?`<div class="score">${esc(x.measuredScore)}</div>`:''}
+   <div class="gate">gate: ${esc(x.gate)}</div>
+   <details><summary>Contract &amp; details</summary>
+   <div><b>input</b> ${esc(x.input)}<br><b>output</b> ${esc(x.output)}<br><b>verifier</b> ${esc(x.verifier)}<br><b>entry</b> ${esc(x.entryCriteria)}<br><b>exit</b> ${esc(x.exitCriteria)}<br><b>eval</b> ${esc(x.evalSuite)}<br><b>autonomy</b> ${esc(x.autonomy)}<br><b>review</b> ${esc(x.reviewPolicy)}<br><b>routing</b> ${esc(x.routing)}</div></details></div>`;}).join('')
+  +`<div class="ev" style="grid-column:1/-1">Process gates after stations: ${s.processGates.map(esc).join(' → ')}</div>`;
  }catch(e){$('factory-line').textContent='Stations unavailable: '+e;}}
 async function loadConnect(){try{const c=await(await fetch('/api/connect')).json();
  const b=$('connect-badge');b.textContent=c.degradedCount;b.hidden=c.degradedCount===0;
  $('health-dot').className='dot'+(c.degradedCount?' degraded':'');
  $('connect-list').innerHTML=c.categories.map(cat=>
-  `<div class="card" style="margin-bottom:12px"><h3>${esc(cat.category)}</h3>`+
-  cat.providers.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-   <b>${esc(p.name)}</b> <span class="pill">${esc(p.status)}</span>
+  `<div class="card" style="margin-bottom:12px"><h3>${esc(cat.category)}</h3><div class="prov-grid">`+
+  cat.providers.map(p=>`<div class="prov"><div class="provhead"><b>${esc(p.name)}</b><span class="pill" title="${esc(p.status)}">${esc(p.status.split(' ')[0])}</span></div>
    <div class="ev">${esc(p.detail)}</div><div class="ev">health: ${esc(p.health)}</div></div>`).join('')+
-  '</div>').join('');
+  '</div></div>').join('');
  }catch(e){$('connect-list').textContent='Providers unavailable: '+e;}}
 loadHome();loadStations();loadConnect();
 </script></body></html>

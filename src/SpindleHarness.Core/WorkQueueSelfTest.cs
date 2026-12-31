@@ -130,7 +130,16 @@ public static class WorkQueueSelfTest
             var connect = Json(StorySummary.Connect(tmp));
             Check("connect: categories + honest degraded count",
                 connect.GetProperty("categories").GetArrayLength() == 5 &&
-                connect.GetProperty("degradedCount").GetInt32() > 0);
+                connect.GetProperty("degradedCount").GetInt32() == 0 &&
+                connect.GetProperty("contractCount").GetInt32() == 5);
+            Check("factory: station payload carries full contract",
+                stations.GetProperty("stations").EnumerateArray().All(x =>
+                    x.GetProperty("input").GetString()!.Length > 0 &&
+                    x.GetProperty("output").GetString()!.Length > 0 &&
+                    x.GetProperty("verifier").GetString()!.Length > 0 &&
+                    x.GetProperty("entryCriteria").GetString()!.Length > 0 &&
+                    x.GetProperty("exitCriteria").GetString()!.Length > 0 &&
+                    x.GetProperty("evalSuite").GetString()!.Length > 0));
         }
         finally
         {
@@ -182,6 +191,17 @@ public static class WorkQueueSelfTest
             System.Text.RegularExpressions.Regex.Matches(html, "class=\"badge\"").Count == 2);
         Check("ui: header model label is spindle-qwen3-4b",
             html.Contains("SLM Agent Harness · local spindle-qwen3-4b"));
+        Check("ui polish: station grid min 248px, no flex arrows",
+            html.Contains("minmax(248px,1fr)") && !html.Contains("class=\"arrow\""));
+        Check("ui polish: status pill single-line short label",
+            html.Contains("white-space:nowrap") && html.Contains("const short=built?'Built':'Candidate'"));
+        Check("ui polish: purpose clamped, details expandable",
+            html.Contains("-webkit-line-clamp:2") && html.Contains("Contract &amp; details"));
+        Check("ui polish: contract expand renders real contract fields",
+            html.Contains("esc(x.input)") && html.Contains("esc(x.verifier)") &&
+            html.Contains("esc(x.evalSuite)") && html.Contains("esc(x.reviewPolicy)"));
+        Check("ui polish: content capped and centered, not left-huddled",
+            html.Contains("max-width:1440px") && html.Contains("margin:0 auto"));
         Check("ui: Ctrl+K palette wired",
             html.Contains("openPalette") && html.Contains("ctrlKey"));
 
