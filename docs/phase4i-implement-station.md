@@ -237,7 +237,17 @@ were validation-rejected with only error counts shown.
   compiler/test error lines (deduped, capped) — diagnosable from CLI
   output alone.
 
-Gate rerun (self-test now 30/30):
+- **Repair own files**: the rewrite guard compares against the
+  pristine sandbox baseline. A file created earlier in the same run
+  is the model's own work to repair — a compact fix deleting >30% of
+  its own broken first draft (RetryWithJitter.cs CS0019 gate) is
+  allowed; baseline files stay protected against pristine content.
+- **Manual test checks**: unit-test/manual acceptance checks may stay
+  unmapped in implement; they remain Manual pending test-generation
+  instead of failing validation for a mapping implement cannot make
+  (it refuses test files).
+
+Gate rerun (self-test now 31/31):
 
 ```powershell
 git pull

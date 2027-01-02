@@ -211,7 +211,12 @@ public static class ImplementStation
                     string.Equals(id, check.Id, StringComparison.OrdinalIgnoreCase)))
                 || proposal.CheckEvidence.Any(e =>
                     string.Equals(e.CheckId, check.Id, StringComparison.OrdinalIgnoreCase));
-            if (!mapped)
+            // Test/manual checks are not implement's to satisfy: tests
+            // belong to test-generation, and this station refuses test
+            // files. An unmapped unit-test check (ac-3 in the 2027-01-01
+            // gate) stays Manual pending test-generation instead of
+            // burning a repair iteration on a mapping it cannot make.
+            if (!mapped && !IsTestOrManualCheck(check))
                 errors.Add($"acceptance check {check.Id} not mapped to any file/evidence");
         }
         foreach (var e in proposal.CheckEvidence)
@@ -225,6 +230,19 @@ public static class ImplementStation
         return errors;
     }
 
+
+    /// Checks whose satisfaction is a test suite or manual verification:
+    /// implement may map them to the component file, but leaving them
+    /// unmapped is honest Manual state for test-generation/verify, not
+    /// a validation failure.
+    public static bool IsTestOrManualCheck(AcceptanceCheck check)
+    {
+        var d = check.Description.ToLowerInvariant();
+        return d.Contains("unit test") || d.Contains("tests cover") ||
+               d.Contains("test coverage") || d.Contains("add tests") ||
+               d.Contains("write tests") || d.Contains("manual");
+    }
+
     /// Sandbox-aware validation, run before anything writes:
     /// - a changed .cs file must sit under an existing .csproj ancestor,
     ///   else SDK globbing never compiles it and a green build is vacuous;
@@ -233,7 +251,8 @@ public static class ImplementStation
     /// - no existing path component may be a symlink/junction, else the
     ///   lexical jail is bypassed and writes escape the sandbox.
     public static List<string> ValidateAgainstSandbox(
-        ImplementProposal proposal, string sandbox, TicketWorkOrder? ticket = null)
+        ImplementProposal proposal, string sandbox, TicketWorkOrder? ticket = null,
+        IReadOnlyDictionary<string, string?>? baselineOriginals = null)
     {
         var errors = new List<string>();
         foreach (var f in proposal.Files)
@@ -255,11 +274,26 @@ public static class ImplementStation
             var scope = ImplementGuards.ScopeViolation(norm, ticket);
             if (scope is not null) errors.Add(scope);
             var target = Path.Combine(sandbox, norm);
-            if (File.Exists(target) && IsTestLike(norm))
+            // Rewrite guard baseline is the PRISTINE sandbox, not the
+            // current one: a file the model created earlier this run
+            // (baseline entry null) is its own work to repair — refusing
+            // a >30% line deletion against its own broken first draft
+            // self-blocks the repair loop (RetryWithJitter.cs, CS0019,
+            // 2027-01-01 gate). Baseline files stay protected, compared
+            // against their pristine content.
+            var createdThisRun = baselineOriginals is not null &&
+                baselineOriginals.TryGetValue(norm, out var baseline) &&
+                baseline is null;
+            if (File.Exists(target) && IsTestLike(norm) && !createdThisRun)
                 errors.Add($"overwriting existing test file refused: {norm}");
-            if (File.Exists(target))
+            if (File.Exists(target) && !createdThisRun)
+            {
+                var pristine = baselineOriginals is not null &&
+                    baselineOriginals.TryGetValue(norm, out var b) && b is not null
+                    ? b : File.ReadAllText(target);
                 errors.AddRange(ImplementGuards.RewriteViolations(
-                    norm, File.ReadAllText(target), f.Content ?? "", ticket));
+                    norm, pristine, f.Content ?? "", ticket));
+            }
             if (norm.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
             {
                 // Compilation coverage (2027-01-01 gate): the owning
@@ -551,7 +585,7 @@ public static class ImplementStation
             }
             proposal = parsed!;
             var errors = Validate(proposal, ticket);
-            errors.AddRange(ValidateAgainstSandbox(proposal, sandbox, ticket));
+            errors.AddRange(ValidateAgainstSandbox(proposal, sandbox, ticket, originals));
             result.ValidationErrors = errors;
             if (errors.Count > 0)
             {
@@ -642,7 +676,9 @@ public static class ImplementStation
                 check.Status = testsPassed == true && ev is { Manual: false } && mappedFiles.Count > 0
                     ? AcceptanceStatus.Pass : AcceptanceStatus.Manual;
                 check.Evidence =
-                    $"implement: files [{string.Join(", ", mappedFiles)}]; build PASS" +
+                    (IsTestOrManualCheck(check) && mappedFiles.Count == 0
+                        ? "implement: Manual pending test-generation; build PASS"
+                        : $"implement: files [{string.Join(", ", mappedFiles)}]; build PASS") +
                     (testsPassed == true ? "; tests PASS" : "; no test project — verify at test-generation/verify") +
                     (ev is null ? "" : $"; {ev.Evidence}");
             }
@@ -895,6 +931,8 @@ public static class ImplementStation
         sb.AppendLine("Acceptance checks:");
         foreach (var c in ticket.AcceptanceChecks)
             sb.AppendLine($"- {c.Id}: {c.Description}");
+        sb.AppendLine("Unit-test/manual checks may stay unmapped: they remain " +
+                      "Manual pending the test-generation station; do not add test files.");
         if (ticket.Constraints.Count > 0)
             sb.AppendLine("Constraints: " + Truncate(string.Join("; ", ticket.Constraints), 600));
         sb.AppendLine("\nApproved spec:\n" + Truncate(specMarkdown, 4000));

@@ -543,6 +543,57 @@ public static class ImplementSelfTest
                 bclFake.UserPrompts[1].Contains("test-generation") &&
                 bclFake.UserPrompts[1].Contains("BCL only"));
 
+            // Repair self-block (2027-01-01 gate): model creates
+            // RetryWithJitter.cs with a CS0019 TimeSpan+int error, then
+            // its compact repair deletes >30% of ITS OWN lines. The
+            // rewrite guard baseline is pristine, so own-file repair is
+            // allowed; ac-3 (unit tests) unmapped stays Manual.
+            var ws19 = MakeWorkspace(out var store19, out var t19); roots.Add(ws19);
+            var t19x = store19.Load(t19.Id)!;
+            t19x.AcceptanceChecks.Add(new()
+                { Id = "ac-3", Description = "Unit tests cover backoff timing" });
+            store19.Save(t19x);
+            var brokenJitter = "using System;\nusing System.Threading.Tasks;\n" +
+                "namespace Demo;\npublic static class RetryWithJitter\n{\n" +
+                string.Concat(Enumerable.Range(1, 20).Select(i =>
+                    $"    // attempt policy note {i}: bounded exponential backoff\n")) +
+                "    public static TimeSpan DelayFor(int attempt) =>\n" +
+                "        TimeSpan.FromMilliseconds(Math.Pow(2, attempt) * 100) + 5;\n" +
+                "    public static bool IsTransient(int s) => s == 408 || s == 429 || s >= 500;\n}\n";
+            var fixedJitter = "using System;\nnamespace Demo;\n" +
+                "public static class RetryWithJitter\n{\n" +
+                "    public static TimeSpan DelayFor(int attempt) =>\n" +
+                "        TimeSpan.FromMilliseconds(Math.Pow(2, attempt) * 100 + 5);\n" +
+                "    public static bool IsTransient(int s) => s == 408 || s == 429 || s >= 500;\n}\n";
+            string JitterProposal(string content) => JsonSerializer.Serialize(new
+            {
+                summary = "Add retry with jitter component",
+                files = new[]
+                {
+                    new
+                    {
+                        path = "RetryWithJitter.cs", content,
+                        rationale = "component",
+                        acceptanceCheckIds = new[] { "ac-1", "ac-2" },
+                    },
+                },
+            });
+            var jitterFake = new FakeGateway(
+                JitterProposal(brokenJitter), JitterProposal(fixedJitter));
+            var r19 = ImplementStation.RunAsync(ws19, t19.Id, jitterFake,
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            var after19 = store19.Load(t19.Id)!;
+            Check("repair: own new file rewritten freely, ac-3 test check Manual",
+                r19.Status == "completed-manual-checks" && r19.Iterations == 2 &&
+                r19.ChangedFiles.SequenceEqual(new[] { "RetryWithJitter.cs" }) &&
+                !r19.Evidence.Any(e => e.Contains("destructive rewrite")) &&
+                !r19.Evidence.Any(e => e.Contains("ac-3 not mapped")) &&
+                r19.Evidence.Any(e => e.Contains("CS0019")) &&
+                after19.AcceptanceChecks.Single(c => c.Id == "ac-3").Status ==
+                    AcceptanceStatus.Manual &&
+                r19.ManualChecks.Contains("ac-3"));
+
             // Build-error evidence: first compiler errors named, not FAIL only.
             var errLines = ImplementStation.FirstErrorLines(
                 "PaymentClientTests.cs(1,7): error CS0246: The type or namespace name 'Moq' could not be found\n" +
