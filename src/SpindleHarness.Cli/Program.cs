@@ -5,7 +5,7 @@ using SpindleHarness.Core;
 // spindle review <file.cs> [--json] [--model qwen3:4b]
 // spindle ticket create|list|show|assess|resume|selftest ... (Phase 4a)
 var argsList = args.ToList();
-if (argsList.Count < 1 || argsList[0] is not ("spec" or "triage" or "intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
+if (argsList.Count < 1 || argsList[0] is not ("implement" or "spec" or "triage" or "intake" or "work" or "repo" or "station" or "readiness" or "ticket" or "repair" or "review" or "mcp-server" or "mcp-list" or "mcp-call" or "agent" or "ui" or "rag-index" or "rag-query"))
 {
     Console.WriteLine("Usage: spindle repair <task-dir> [--yes] [--model <name>]");
     Console.WriteLine("       spindle review <file.cs> [--json] [--model <name>]");
@@ -35,11 +35,32 @@ if (argsList.Count < 1 || argsList[0] is not ("spec" or "triage" or "intake" or 
     Console.WriteLine("       spindle ticket spec-approve <workspace-root> <ticket-id> --confirm <spec-hash-prefix>");
     Console.WriteLine("       spindle ticket spec-sendback <workspace-root> <ticket-id> --reason \"<reason>\"");
     Console.WriteLine("       spindle spec selftest | spindle spec eval [workspace-root] [--model <name>] [--no-model]");
+    Console.WriteLine("       spindle ticket implement <workspace-root> <ticket-id> [--model spindle-qwen3-4b] [--dry-run] [--no-model] [--max-iters 3] [--json]");
+    Console.WriteLine("       spindle implement selftest | spindle implement eval [workspace-root] [--model <name>] [--no-model]");
     return 2;
 }
 
 
 
+
+// Phase 4i implement station self-test + golden eval.
+if (argsList[0] == "implement")
+{
+    if (argsList.Count < 2) { Console.WriteLine("Usage: spindle implement selftest | implement eval [workspace-root] [--model <name>] [--no-model]"); return 2; }
+    if (argsList[1] == "selftest") return ImplementSelfTest.Run();
+    if (argsList[1] == "eval")
+    {
+        var ws = argsList.Count > 2 && !argsList[2].StartsWith("--")
+            ? Path.GetFullPath(argsList[2]) : Directory.GetCurrentDirectory();
+        var mi = argsList.IndexOf("--model");
+        var model = mi >= 0 && mi + 1 < argsList.Count ? argsList[mi + 1] : "spindle-qwen3-4b";
+        IModelGateway? gw = argsList.Contains("--no-model") ? null
+            : new OllamaGateway(model: model);
+        return await ImplementSelfTest.EvalAsync(ws, gw, model, CancellationToken.None);
+    }
+    Console.WriteLine("Usage: spindle implement selftest | implement eval [workspace-root] [--model <name>] [--no-model]");
+    return 2;
+}
 
 // Phase 4h spec station self-test + golden eval.
 if (argsList[0] == "spec")
@@ -552,6 +573,39 @@ if (argsList[0] == "ticket")
                         $"approval invalidated, next={r.NextStation ?? "done"}. " +
                         "Redraft: spindle ticket spec . " + r.TicketId + " --force");
                 return 0;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine(ex.Message);
+                return 1;
+            }
+        }
+        case "implement":
+        {
+            if (argsList.Count < 4) { Console.WriteLine("Missing <ticket-id>"); return 2; }
+            var model = Opt("--model", "spindle-qwen3-4b");
+            IModelGateway? gw = argsList.Contains("--no-model") ? null
+                : new OllamaGateway(model: model);
+            var maxIters = int.TryParse(Opt("--max-iters", "3"), out var mi2) ? mi2 : 3;
+            try
+            {
+                var r = await ImplementStation.RunAsync(workspace, argsList[3], gw, model,
+                    dryRun: argsList.Contains("--dry-run"),
+                    maxIters: maxIters, CancellationToken.None);
+                Emit(r,
+                    $"Implement {r.TicketId}: {r.Status} via {r.Model} " +
+                    $"(spec hash {r.SpecHash[..12]}, branch {r.Branch})\n" +
+                    string.Join("\n", r.Evidence.Select(e => $"  evidence: {e}")) +
+                    (r.ChangedFiles.Count > 0
+                        ? $"\nDiff: {r.ChangedFiles.Count} file(s) +{r.Insertions}/-{r.Deletions} " +
+                          $"[{string.Join(", ", r.ChangedFiles)}] patch={r.PatchRef} sandbox={r.SandboxRef}"
+                        : "") +
+                    (r.Status == "completed"
+                        ? $"\nApplied in sandbox only (working tree untouched): implement Completed, next={r.NextStation ?? "done"}, packet={r.HandoffPacketRef}"
+                        : r.Status == "dry-run-plan"
+                            ? "\nDry run: plan only, nothing written."
+                            : $"\nNot completed ({r.Status}); sandbox kept for inspection, resumable."));
+                return r.Status is "completed" or "dry-run-plan" or "already-completed" ? 0 : 1;
             }
             catch (InvalidOperationException ex)
             {

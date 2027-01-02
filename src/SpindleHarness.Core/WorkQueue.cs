@@ -233,6 +233,27 @@ public static class WorkQueue
         r.ValidationErrors, r.Applied, r.NextStation, r.HandoffPacketRef,
     };
 
+    /// Phase 4i implement station from the UI: same engine as CLI
+    /// ticket implement. Sandbox-only writes; diff summary returned.
+    public static async Task<object?> Implement(string workspace, string ticketId,
+        bool dryRun, CancellationToken ct)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        var config = HarnessConfig.Load(workspace);
+        var r = await ImplementStation.RunAsync(workspace, ticketId,
+            config.BuildGateway(), config.LocalModel, dryRun,
+            maxIters: 3, ct);
+        return new
+        {
+            r.TicketId, r.Status, r.SpecHash, r.SandboxRef, r.SandboxMode,
+            r.Branch, r.PatchRef, r.ChangedFilesHash, r.ChangedFiles,
+            r.Insertions, r.Deletions, r.BuildPassed, r.TestsPassed,
+            r.Iterations, r.ModelCalls, r.UsedFallback, r.Model,
+            r.Evidence, r.ValidationErrors, r.Applied, r.NextStation,
+            r.HandoffPacketRef,
+        };
+    }
+
     public static object? ResumeReport(string workspace, string ticketId)
     {
         var store = new TicketStore(workspace);

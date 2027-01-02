@@ -179,6 +179,7 @@ public static class UiServer
     /// GET  /api/tickets/<id>/spec        view spec markdown + hash
     /// POST /api/tickets/<id>/spec-approve  hash-bound plan approval
     /// POST /api/tickets/<id>/spec-sendback send-back, packet superseded
+    /// POST /api/tickets/<id>/implement   implement in sandbox (Phase 4i)
     private static async Task TicketRouteAsync(
         HttpListenerContext ctx, string workspace, string path, CancellationToken ct)
     {
@@ -270,6 +271,28 @@ public static class UiServer
                         "spec-approve" => WorkQueue.SpecApprove(workspace, id, confirm),
                         _ => WorkQueue.SpecSendBack(workspace, id, reason),
                     };
+                    if (result is null) await NotFoundTicket(ctx, id);
+                    else await JsonAsync(ctx, result);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    await JsonAsync(ctx, new { error = ex.Message });
+                }
+            }
+            else if (action == "implement" && ctx.Request.HttpMethod == "POST")
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                var body = await reader.ReadToEndAsync(ct);
+                var dryRun = false;
+                if (body.Trim().Length > 0)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    dryRun = doc.RootElement.TryGetProperty("dryRun", out var d) &&
+                             d.ValueKind == JsonValueKind.True;
+                }
+                try
+                {
+                    var result = await WorkQueue.Implement(workspace, id, dryRun, ct);
                     if (result is null) await NotFoundTicket(ctx, id);
                     else await JsonAsync(ctx, result);
                 }

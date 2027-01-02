@@ -1,0 +1,920 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace SpindleHarness.Core;
+
+// Phase 4i — Implement station (catalog: code from approved spec).
+// Safety contract, enforced deterministically — never prompt advice alone:
+//   - entry only with a plan-approved spec whose hash re-computes from disk
+//     and matches the spec handoff packet's approved hash;
+//   - the model proposes full file contents schema-constrained; every path
+//     is jailed (relative, no .., no .spindle/.git/workflows, no secret
+//     files, extension allowlist, file/byte budgets) before anything writes;
+//   - writes land ONLY in an isolated sandbox under
+//     .spindle/sandboxes/<ticket>/ (git worktree when the workspace is a
+//     repo, else a copy excluding .git/bin/obj/node_modules/.spindle).
+//     The user's working tree is never edited; no commit/push/merge exists
+//     in this station — branch name spindle/<ticket-short> is recorded for
+//     the downstream draft-PR step;
+//   - deterministic verifier: dotnet build (and dotnet test when a test
+//     project exists) inside the sandbox. Build failure feeds compiler
+//     errors back to the model for at most MaxIters repair iterations.
+//     Station completes only on a green build (+ green tests when present);
+//     otherwise it checkpoints Failed with evidence and stays resumable.
+//   - output: patch file .spindle/patches/<ticket>.patch, diff stat,
+//     changed-files hash, per-acceptance-check evidence, handoff packet to
+//     the next station in the ticket plan.
+// --no-model produces a labelled scaffold proposal only and never completes
+// the station: a template is not an implementation.
+
+public sealed class ImplementFile
+{
+    public string Path { get; set; } = "";
+    public string Content { get; set; } = "";
+    public string Rationale { get; set; } = "";
+    public List<string> AcceptanceCheckIds { get; set; } = new();
+}
+
+public sealed class ImplementCheckEvidence
+{
+    public string CheckId { get; set; } = "";
+    public string Evidence { get; set; } = "";
+    public bool Manual { get; set; }
+}
+
+public sealed class ImplementProposal
+{
+    public string Summary { get; set; } = "";
+    public List<string> Assumptions { get; set; } = new();
+    public List<ImplementFile> Files { get; set; } = new();
+    public List<ImplementCheckEvidence> CheckEvidence { get; set; } = new();
+}
+
+public sealed class ImplementResult
+{
+    public string TicketId { get; set; } = "";
+    public string Status { get; set; } = ""; // completed|failed|dry-run-plan|already-completed|scaffold-only
+    public string SpecHash { get; set; } = "";
+    public string SandboxRef { get; set; } = "";
+    public string SandboxMode { get; set; } = ""; // git-worktree|copy|none(dry-run)
+    public string Branch { get; set; } = "";
+    public string PatchRef { get; set; } = "";
+    public string ChangedFilesHash { get; set; } = "";
+    public List<string> ChangedFiles { get; set; } = new();
+    public int Insertions { get; set; }
+    public int Deletions { get; set; }
+    public bool BuildPassed { get; set; }
+    public bool? TestsPassed { get; set; }
+    public int Iterations { get; set; }
+    public int ModelCalls { get; set; }
+    public bool UsedFallback { get; set; }
+    public string Model { get; set; } = "";
+    public List<string> Evidence { get; set; } = new();
+    public List<string> ValidationErrors { get; set; } = new();
+    public string BuildOutputTail { get; set; } = "";
+    public bool Applied { get; set; }
+    public string? NextStation { get; set; }
+    public string? HandoffPacketRef { get; set; }
+}
+
+public static class ImplementStation
+{
+    public const int MaxFiles = 12;
+    public const int MaxFileBytes = 64 * 1024;
+    public const int MaxTotalBytes = 256 * 1024;
+
+    // Proposal allowlist deliberately excludes build/CI definition files
+    // (.csproj/.props/.targets/.yml/.yaml): MSBuild Exec targets and
+    // pipeline YAML are code execution outside the sandbox, and editing
+    // them can also weaken the verifier (Compile Remove, test exclusion).
+    // A new component must compile inside an existing project; adding a
+    // project is a human-reviewed step, not a model proposal.
+    private static readonly string[] AllowedExtensions =
+        [".cs", ".json", ".md", ".txt", ".xml"];
+
+    // Wider list only for showing the model what exists in the repo.
+    private static readonly string[] RepoContextExtensions =
+        [".cs", ".csproj", ".json", ".md", ".txt", ".yml", ".yaml", ".xml"];
+
+    public static string SandboxRefFor(string ticketId) =>
+        $".spindle/sandboxes/{ticketId}";
+    public static string PatchRefFor(string ticketId) =>
+        $".spindle/patches/{ticketId}.patch";
+    public static string PacketRefFor(string ticketId) =>
+        $".spindle/handoffs/{ticketId}-implement.json";
+    public static string BranchFor(string ticketId) =>
+        "spindle/" + (ticketId.Length > 24 ? ticketId[^12..] : ticketId);
+
+    /// Path jail. Returns null when the path may be written inside the
+    /// sandbox, else the refusal reason. Every escape form is refused:
+    /// absolute, drive-letter, UNC, .. segments, harness/VCS/workflow
+    /// directories, secret-looking filenames, non-allowlisted extensions.
+    public static string? JailViolation(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "empty path";
+        var p = path.Trim().Replace('\\', '/');
+        if (p.StartsWith('/')) return $"absolute path refused: {path}";
+        if (p.Length >= 2 && char.IsLetter(p[0]) && p[1] == ':')
+            return $"drive-letter path refused: {path}";
+        if (p.StartsWith("//")) return $"UNC path refused: {path}";
+        var segments = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(s => s == "..")) return $"parent traversal refused: {path}";
+        if (segments.Any(s => s == ".")) return $"dot segment refused: {path}";
+        var lower = segments.Select(s => s.ToLowerInvariant()).ToArray();
+        if (lower.Contains(".spindle")) return $"harness state refused: {path}";
+        if (lower.Contains(".git")) return $"VCS internals refused: {path}";
+        if (lower.Length >= 2 && lower[0] == ".github" && lower[1] == "workflows")
+            return $"workflow files refused (connector/human step): {path}";
+        if (lower.Contains("bin") || lower.Contains("obj") || lower.Contains("node_modules"))
+            return $"build output directory refused: {path}";
+        var file = lower[^1];
+        if (file == ".env" || file.StartsWith(".env.") ||
+            file.EndsWith(".pem") || file.EndsWith(".key") ||
+            file.EndsWith(".pfx") || file.EndsWith(".p12") ||
+            file.Contains("credential") || file.Contains("secret") ||
+            file == "id_rsa" || file.StartsWith("id_rsa."))
+            return $"secret-looking file refused: {path}";
+        if (file is "global.json" or "nuget.config" ||
+            file.StartsWith("directory.build.") ||
+            file.EndsWith(".deps.json") || file.EndsWith(".runtimeconfig.json"))
+            return $"build/SDK configuration refused: {path}";
+        var ext = Path.GetExtension(file);
+        if (!AllowedExtensions.Contains(ext))
+            return $"extension not allowlisted ({ext}): {path}";
+        return null;
+    }
+
+    public static List<string> Validate(ImplementProposal proposal, TicketWorkOrder ticket)
+    {
+        var errors = new List<string>();
+        if (proposal.Summary.Trim().Length < 10) errors.Add("summary missing or too thin");
+        if (proposal.Files.Count == 0) errors.Add("no files proposed");
+        if (proposal.Files.Count > MaxFiles)
+            errors.Add($"too many files: {proposal.Files.Count} > {MaxFiles}");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        foreach (var f in proposal.Files)
+        {
+            var jail = JailViolation(f.Path);
+            if (jail is not null) { errors.Add(jail); continue; }
+            var norm = f.Path.Trim().Replace('\\', '/');
+            if (!seen.Add(norm)) errors.Add($"duplicate file path: {norm}");
+            var bytes = Encoding.UTF8.GetByteCount(f.Content ?? "");
+            total += bytes;
+            if (bytes == 0) errors.Add($"empty content: {norm}");
+            if (bytes > MaxFileBytes) errors.Add($"file too large ({bytes} bytes): {norm}");
+            if (f.Rationale.Trim().Length == 0) errors.Add($"rationale missing: {norm}");
+            foreach (var id in f.AcceptanceCheckIds)
+                if (!ticket.AcceptanceChecks.Any(c =>
+                        string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+                    errors.Add($"unknown acceptance check id {id} on {norm}");
+        }
+        if (total > MaxTotalBytes)
+            errors.Add($"total proposal too large: {total} > {MaxTotalBytes} bytes");
+        foreach (var check in ticket.AcceptanceChecks)
+        {
+            var mapped = proposal.Files.Any(f => f.AcceptanceCheckIds.Any(id =>
+                    string.Equals(id, check.Id, StringComparison.OrdinalIgnoreCase)))
+                || proposal.CheckEvidence.Any(e =>
+                    string.Equals(e.CheckId, check.Id, StringComparison.OrdinalIgnoreCase));
+            if (!mapped)
+                errors.Add($"acceptance check {check.Id} not mapped to any file/evidence");
+        }
+        foreach (var e in proposal.CheckEvidence)
+        {
+            if (!ticket.AcceptanceChecks.Any(c =>
+                    string.Equals(c.Id, e.CheckId, StringComparison.OrdinalIgnoreCase)))
+                errors.Add($"check evidence for unknown check id {e.CheckId}");
+            if (e.Evidence.Trim().Length == 0)
+                errors.Add($"check evidence empty for {e.CheckId}");
+        }
+        return errors;
+    }
+
+    /// Sandbox-aware validation, run before anything writes:
+    /// - a changed .cs file must sit under an existing .csproj ancestor,
+    ///   else SDK globbing never compiles it and a green build is vacuous;
+    /// - overwriting an existing test/self-test file is verifier tampering
+    ///   (new test files are welcome, rewriting the grader is not);
+    /// - no existing path component may be a symlink/junction, else the
+    ///   lexical jail is bypassed and writes escape the sandbox.
+    public static List<string> ValidateAgainstSandbox(
+        ImplementProposal proposal, string sandbox)
+    {
+        var errors = new List<string>();
+        foreach (var f in proposal.Files)
+        {
+            if (JailViolation(f.Path) is not null) continue; // already reported
+            var norm = f.Path.Trim().Replace('\\', '/');
+            var segments = norm.Split('/');
+            var current = sandbox;
+            foreach (var seg in segments)
+            {
+                current = Path.Combine(current, seg);
+                if ((Directory.Exists(current) || File.Exists(current)) &&
+                    (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                {
+                    errors.Add($"symlink/junction in path refused: {norm}");
+                    break;
+                }
+            }
+            var target = Path.Combine(sandbox, norm);
+            if (File.Exists(target) && IsTestLike(norm))
+                errors.Add($"overwriting existing test file refused: {norm}");
+            if (norm.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) &&
+                !HasProjectAncestor(sandbox, segments))
+                errors.Add($"code file outside any existing project would " +
+                           $"never compile (vacuous build): {norm}");
+        }
+        return errors;
+    }
+
+    private static bool IsTestLike(string norm)
+    {
+        var segments = norm.Split('/');
+        var file = segments[^1];
+        return segments.Any(s => s.Equals("test", StringComparison.OrdinalIgnoreCase) ||
+                                 s.Equals("tests", StringComparison.OrdinalIgnoreCase)) ||
+               file.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
+               file.Contains("SelfTest", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasProjectAncestor(string sandbox, string[] segments)
+    {
+        // Ancestor directories of the file, sandbox root included. A .csproj
+        // in any of them glob-includes the file (default SDK items).
+        for (var depth = segments.Length - 1; depth >= 0; depth--)
+        {
+            var dir = depth == 0 ? sandbox
+                : Path.Combine(sandbox, string.Join("/", segments[..depth]));
+            if (Directory.Exists(dir) &&
+                Directory.EnumerateFiles(dir, "*.csproj").Any())
+                return true;
+        }
+        return false;
+    }
+
+    private static readonly JsonElement Schema = JsonDocument.Parse("""
+        {"type":"object","additionalProperties":false,
+         "required":["summary","assumptions","files","checkEvidence"],
+         "properties":{
+          "summary":{"type":"string"},
+          "assumptions":{"type":"array","items":{"type":"string"}},
+          "files":{"type":"array","items":{"type":"object","additionalProperties":false,
+            "required":["path","content","rationale","acceptanceCheckIds"],
+            "properties":{"path":{"type":"string"},"content":{"type":"string"},
+             "rationale":{"type":"string"},
+             "acceptanceCheckIds":{"type":"array","items":{"type":"string"}}}}},
+          "checkEvidence":{"type":"array","items":{"type":"object","additionalProperties":false,
+            "required":["checkId","evidence","manual"],
+            "properties":{"checkId":{"type":"string"},"evidence":{"type":"string"},
+             "manual":{"type":"boolean"}}}}}}
+        """).RootElement.Clone();
+
+    private const string SystemPrompt =
+        "You are the Implement station of a software factory. You write code " +
+        "from a human-approved spec. Output ONLY the JSON object matching the " +
+        "schema: full file contents (not diffs), paths relative to the repo " +
+        "root, each file mapped to the acceptance check ids it satisfies. " +
+        "Never touch .spindle, .git, .github/workflows, secret files, or " +
+        "build output. Build/CI definition files (.csproj, .props, " +
+        ".targets, YAML) are refused: code must compile inside an " +
+        "existing project, under its directory. Do not overwrite " +
+        "existing test files; new test files are welcome. Prefer the smallest change that satisfies the spec. " +
+        "If the component named in the spec does not exist in the repo file " +
+        "list, create it as a new component plus a plain-assert self-check " +
+        "file that compiles in the existing project, and label that an " +
+        "assumption. Code must compile with implicit usings and nullable " +
+        "enabled; no new package dependencies.";
+
+    public static async Task<ImplementResult> RunAsync(
+        string workspace, string ticketId, IModelGateway? gateway,
+        string modelName, bool dryRun, int maxIters, CancellationToken ct)
+    {
+        var started = Stopwatch.StartNew();
+        maxIters = Math.Clamp(maxIters, 1, 5);
+        var store = new TicketStore(workspace);
+        var ticket = store.Load(ticketId)
+            ?? throw new InvalidOperationException($"ticket not found: {ticketId}");
+        var entry = ticket.Station("implement")
+            ?? throw new InvalidOperationException("ticket plan has no implement station");
+
+        // Entry: approved spec, hash verified from disk against the packet.
+        var specHash = VerifyApprovedSpec(workspace, ticket);
+        var branch = BranchFor(ticketId);
+        var sandboxRef = SandboxRefFor(ticketId);
+        var result = new ImplementResult
+        {
+            TicketId = ticketId, SpecHash = specHash, Branch = branch,
+            SandboxRef = sandboxRef, PatchRef = PatchRefFor(ticketId),
+            Model = gateway is null ? "rule-scaffold" : modelName,
+            UsedFallback = gateway is null,
+        };
+
+        if (entry.State == StationState.Completed)
+        {
+            result.Status = "already-completed";
+            result.NextStation = ticket.NextStation()?.Station;
+            result.HandoffPacketRef = entry.HandoffPacketRef;
+            result.Evidence.Add("implement already Completed; verified-not-repeated");
+            return result;
+        }
+
+        var specMarkdown = File.ReadAllText(
+            Path.Combine(workspace, SpecStation.SpecRefFor(ticketId)));
+        var repoFiles = ListRepoFiles(workspace);
+
+        if (dryRun)
+        {
+            result.Status = "dry-run-plan";
+            result.SandboxMode = "none(dry-run)";
+            result.NextStation = ticket.NextStation()?.Station;
+            result.Evidence.AddRange(
+            [
+                $"plan: verify approved spec hash {specHash[..12]} (done, from disk)",
+                $"plan: sandbox {sandboxRef} (git worktree if repo, else copy; working tree untouched)",
+                $"plan: branch {branch} recorded; no commit/push/merge in this station",
+                $"plan: model {(gateway is null ? "none (scaffold only, cannot complete)" : modelName)} proposes <= {MaxFiles} jailed files, <={MaxTotalBytes / 1024}KB total",
+                $"plan: deterministic dotnet build (+test if test project) in sandbox; repair loop max {maxIters} iterations",
+                $"plan: patch -> {PatchRefFor(ticketId)}; checks: {string.Join(", ", ticket.AcceptanceChecks.Select(c => c.Id))}",
+                $"repo context: {repoFiles.Count} source files visible to the model",
+            ]);
+            return result;
+        }
+
+        store.Checkpoint(ticketId, "implement", StationState.Running);
+        ticket = store.Load(ticketId)!;
+
+        var sandbox = Path.Combine(workspace, sandboxRef);
+        result.SandboxMode = PrepareSandbox(workspace, sandbox);
+        result.Evidence.Add($"sandbox {sandboxRef} via {result.SandboxMode}; " +
+                            $"branch {branch} recorded, no commit/push/merge");
+
+        if (gateway is null)
+        {
+            result.Status = "scaffold-only";
+            result.Evidence.Add("no model: scaffold proposal only, labelled; " +
+                                "a template is not an implementation, station not completed");
+            store.Checkpoint(ticketId, "implement", StationState.Failed,
+                result.Evidence,
+                new BudgetConsumed { WallSeconds = started.Elapsed.TotalSeconds });
+            result.NextStation = store.Load(ticketId)!.NextStation()?.Station;
+            return result;
+        }
+
+        var originals = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        string? repairFeedback = null;
+        ImplementProposal? proposal = null;
+        var buildOutput = "";
+        var buildPassed = false;
+        bool? testsPassed = null;
+
+        for (var iter = 1; iter <= maxIters; iter++)
+        {
+            result.Iterations = iter;
+            var userPrompt = BuildPrompt(ticket, specMarkdown, repoFiles,
+                sandbox, proposal, repairFeedback);
+            string raw;
+            try
+            {
+                result.ModelCalls++;
+                raw = await gateway.CompleteStructuredAsync(
+                    SystemPrompt, userPrompt, Schema, 8192, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                result.Evidence.Add($"model unavailable at iteration {iter}: {ex.Message}");
+                break;
+            }
+            ImplementProposal? parsed = null;
+            try
+            {
+                parsed = JsonSerializer.Deserialize<ImplementProposal>(raw,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+            catch (JsonException ex)
+            {
+                repairFeedback = $"previous output was not valid proposal JSON: {ex.Message}";
+                result.Evidence.Add($"iteration {iter}: unparseable proposal, repair feedback sent");
+                continue;
+            }
+            if (parsed is null) { repairFeedback = "previous output was empty"; continue; }
+            proposal = parsed;
+            var errors = Validate(proposal, ticket);
+            errors.AddRange(ValidateAgainstSandbox(proposal, sandbox));
+            result.ValidationErrors = errors;
+            if (errors.Count > 0)
+            {
+                repairFeedback = "proposal rejected by deterministic validation:\n- " +
+                                 string.Join("\n- ", errors) +
+                                 "\nFix every item and resubmit the full proposal.";
+                result.Evidence.Add($"iteration {iter}: validation rejected " +
+                                    $"({errors.Count} error(s)); nothing written");
+                continue;
+            }
+
+            ApplyProposal(sandbox, proposal, originals);
+            var (ok, output, testOk) = await BuildAndTestAsync(sandbox, ct);
+            buildOutput = output;
+            buildPassed = ok;
+            testsPassed = testOk;
+            result.Evidence.Add($"iteration {iter}: build {(ok ? "PASS" : "FAIL")}" +
+                (testOk is null ? "; no test project found"
+                 : $"; tests {(testOk.Value ? "PASS" : "FAIL")}"));
+            if (ok && testOk != false) break;
+            repairFeedback =
+                "the sandbox build/test failed. Compiler/test output (tail):\n" +
+                Tail(output, 4000) +
+                "\nFix the code and resubmit the FULL proposal (all files, " +
+                "complete contents). Do not weaken acceptance checks.";
+        }
+
+        result.BuildPassed = buildPassed;
+        result.TestsPassed = testsPassed;
+        result.BuildOutputTail = Tail(buildOutput, 3000);
+        result.Applied = proposal is not null && originals.Count > 0;
+
+        if (proposal is not null && originals.Count > 0)
+        {
+            var (patch, ins, del, changed) = BuildPatch(sandbox, originals);
+            result.Insertions = ins; result.Deletions = del;
+            result.ChangedFiles = changed;
+            result.ChangedFilesHash = SpecStation.HashOf(
+                string.Join("\n", changed.Select(c =>
+                    c + ":" + SpecStation.HashOf(
+                        File.Exists(Path.Combine(sandbox, c))
+                            ? File.ReadAllText(Path.Combine(sandbox, c)) : ""))));
+            var patchPath = Path.Combine(workspace, PatchRefFor(ticketId));
+            Directory.CreateDirectory(Path.GetDirectoryName(patchPath)!);
+            File.WriteAllText(patchPath, patch);
+            result.Evidence.Add($"patch {PatchRefFor(ticketId)}: {changed.Count} file(s), " +
+                                $"+{ins}/-{del}, changed-files hash {result.ChangedFilesHash[..12]}");
+            foreach (var a in proposal.Assumptions)
+                result.Evidence.Add($"assumption: {a}");
+        }
+
+        var budget = new BudgetConsumed
+        {
+            ModelCalls = result.ModelCalls,
+            Tokens = result.ModelCalls * 6000, // estimated; gateway returns text only
+            WallSeconds = started.Elapsed.TotalSeconds,
+            SandboxMinutes = started.Elapsed.TotalMinutes,
+        };
+
+        if (buildPassed && testsPassed != false && proposal is not null)
+        {
+            // Acceptance evidence: mapped + green build; Pass only when tests
+            // actually ran green or evidence is non-manual executable proof,
+            // otherwise Manual — build-green alone does not overclaim.
+            ticket = store.Load(ticketId)!;
+            foreach (var check in ticket.AcceptanceChecks)
+            {
+                var ev = proposal.CheckEvidence.FirstOrDefault(e =>
+                    string.Equals(e.CheckId, check.Id, StringComparison.OrdinalIgnoreCase));
+                var mappedFiles = proposal.Files
+                    .Where(f => f.AcceptanceCheckIds.Any(id =>
+                        string.Equals(id, check.Id, StringComparison.OrdinalIgnoreCase)))
+                    .Select(f => f.Path).ToList();
+                check.Status = testsPassed == true && ev is { Manual: false } && mappedFiles.Count > 0
+                    ? AcceptanceStatus.Pass : AcceptanceStatus.Manual;
+                check.Evidence =
+                    $"implement: files [{string.Join(", ", mappedFiles)}]; build PASS" +
+                    (testsPassed == true ? "; tests PASS" : "; no test project — verify at test-generation/verify") +
+                    (ev is null ? "" : $"; {ev.Evidence}");
+            }
+            ticket.RecordDecision($"model:{modelName}",
+                $"implement: {proposal.Summary}",
+                $"sandbox {result.SandboxMode}, iterations {result.Iterations}, " +
+                $"build PASS, patch {PatchRefFor(ticketId)}",
+                result.Evidence);
+            store.Save(ticket);
+
+            var next = ticket.StationPlan
+                .SkipWhile(s => s.Station != "implement").Skip(1)
+                .FirstOrDefault()?.Station ?? "verify";
+            var packet = new HandoffPacket
+            {
+                TicketId = ticketId, FromStation = "implement", ToStation = next,
+                ArtifactRef = PatchRefFor(ticketId),
+                ArtifactHash = result.ChangedFilesHash,
+                VerifierResults =
+                [
+                    new() { Name = "sandbox-build", Passed = true,
+                            EvidenceRef = $"dotnet build green in {sandboxRef} after {result.Iterations} iteration(s)" },
+                    new() { Name = "sandbox-tests", Passed = testsPassed != false,
+                            EvidenceRef = testsPassed is null
+                                ? "no test project; acceptance checks Manual pending test-generation"
+                                : "dotnet test green in sandbox" },
+                    new() { Name = "path-jail", Passed = true,
+                            EvidenceRef = $"{result.ChangedFiles.Count} changed file(s) inside sandbox; working tree untouched" },
+                    new() { Name = "spec-hash", Passed = true,
+                            EvidenceRef = $"approved spec hash {specHash[..12]} verified from disk" },
+                ],
+                AcceptanceChecks = ticket.AcceptanceChecks,
+                OpenRisks = proposal.Assumptions,
+                Budget = budget,
+                TraceId = $"implement-{ticketId}",
+                Review = new ReviewState { GateType = "async-notify" },
+            };
+            var packetPath = Path.Combine(workspace, PacketRefFor(ticketId));
+            Directory.CreateDirectory(Path.GetDirectoryName(packetPath)!);
+            File.WriteAllText(packetPath,
+                JsonSerializer.Serialize(packet, TicketStore.JsonOptions));
+
+            result.Status = "completed";
+            var updated = store.Checkpoint(ticketId, "implement",
+                StationState.Completed, result.Evidence, budget,
+                handoffPacketRef: PacketRefFor(ticketId));
+            result.NextStation = updated.NextStation()?.Station;
+            result.HandoffPacketRef = PacketRefFor(ticketId);
+            return result;
+        }
+
+        result.Status = "failed";
+        result.Evidence.Add("implement failed: build/tests not green within " +
+                            $"{maxIters} iteration(s); sandbox + patch kept for inspection " +
+                            "until next run, which starts from a pristine sandbox");
+        var failed = store.Checkpoint(ticketId, "implement", StationState.Failed,
+            result.Evidence, budget);
+        result.NextStation = failed.NextStation()?.Station;
+        return result;
+    }
+
+    /// Entry gate: spec station Completed, packet present, not superseded,
+    /// approved hash == packet artifact hash == hash re-computed from disk.
+    public static string VerifyApprovedSpec(string workspace, TicketWorkOrder ticket)
+    {
+        var spec = ticket.Station("spec");
+        if (spec is not null && spec.State is not
+                (StationState.Completed or StationState.SkippedVerified))
+            throw new InvalidOperationException(
+                $"implement entry criteria not met: spec is {spec.State}; " +
+                "draft + hash-bound plan approval required first");
+        var packetPath = Path.Combine(workspace, SpecStation.PacketRefFor(ticket.Id));
+        if (!File.Exists(packetPath))
+            throw new InvalidOperationException(
+                "implement entry criteria not met: no spec handoff packet; run ticket spec + spec-approve first");
+        var packet = JsonSerializer.Deserialize<HandoffPacket>(
+            File.ReadAllText(packetPath), TicketStore.JsonOptions)
+            ?? throw new InvalidOperationException("spec packet unreadable");
+        if (packet.Superseded)
+            throw new InvalidOperationException(
+                "spec packet superseded by send-back; redraft + re-approve before implement");
+        var specPath = Path.Combine(workspace, SpecStation.SpecRefFor(ticket.Id));
+        if (!File.Exists(specPath))
+            throw new InvalidOperationException(
+                $"approved spec file missing: {SpecStation.SpecRefFor(ticket.Id)}");
+        var hash = SpecStation.HashOf(File.ReadAllText(specPath));
+        if (hash != packet.ArtifactHash)
+            throw new InvalidOperationException(
+                $"spec hash mismatch: file {hash[..12]} != packet {packet.ArtifactHash[..12]}; " +
+                "spec edited after approval — redraft + re-approve");
+        if (packet.Review.ApprovedHash != hash)
+            throw new InvalidOperationException(
+                "spec not plan-approved at current hash; run ticket spec-approve first");
+        return hash;
+    }
+
+    private static List<string> ListRepoFiles(string workspace)
+    {
+        var skip = new[] { ".git", ".spindle", "bin", "obj", "node_modules" };
+        return Directory.EnumerateFiles(workspace, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(workspace, f).Replace('\\', '/'))
+            .Where(p => !p.Split('/').Any(s => skip.Contains(s)))
+            .Where(p => RepoContextExtensions.Contains(Path.GetExtension(p).ToLowerInvariant()))
+            .OrderBy(p => p).Take(200).ToList();
+    }
+
+    private static string PrepareSandbox(string workspace, string sandbox)
+    {
+        if (Directory.Exists(sandbox))
+        {
+            // Fresh sandbox per run: a kept sandbox makes the prior
+            // attempt the patch baseline, so a re-run patch silently
+            // omits earlier changes and stale files poison the build.
+            // The failed sandbox stays inspectable until the next run;
+            // the patch + evidence are the durable record.
+            RemoveSandbox(workspace, sandbox);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(sandbox)!);
+        var isRepo = Directory.Exists(Path.Combine(workspace, ".git")) ||
+                     File.Exists(Path.Combine(workspace, ".git"));
+        if (isRepo && TryGitWorktree(workspace, sandbox))
+            return "git-worktree";
+        CopyTree(workspace, sandbox);
+        return "copy";
+    }
+
+    private static void RemoveSandbox(string workspace, string sandbox)
+    {
+        // Only ever delete under <workspace>/.spindle/sandboxes/.
+        var allowedRoot = Path.GetFullPath(
+            Path.Combine(workspace, ".spindle", "sandboxes")) +
+            Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(sandbox);
+        if (!full.StartsWith(allowedRoot, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"refusing to remove sandbox outside .spindle/sandboxes: {sandbox}");
+        if (File.Exists(Path.Combine(sandbox, ".git")))
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("git",
+                    $"-C \"{workspace}\" worktree remove --force \"{sandbox}\"")
+                { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                using var proc = Process.Start(psi)!;
+                proc.WaitForExit(60_000);
+            }
+            catch { /* fall through to tree removal + prune */ }
+        }
+        if (Directory.Exists(sandbox)) RemoveTreeNoFollow(sandbox);
+        try
+        {
+            var psi = new ProcessStartInfo("git",
+                $"-C \"{workspace}\" worktree prune")
+            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            using var proc = Process.Start(psi)!;
+            proc.WaitForExit(30_000);
+        }
+        catch { /* not a repo; nothing to prune */ }
+    }
+
+    /// Recursive delete that unlinks symlinks/junctions instead of
+    /// following them into their target.
+    private static void RemoveTreeNoFollow(string dir)
+    {
+        foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+        {
+            var attrs = File.GetAttributes(entry);
+            if ((attrs & FileAttributes.ReparsePoint) != 0)
+            {
+                if ((attrs & FileAttributes.Directory) != 0)
+                    Directory.Delete(entry, recursive: false);
+                else File.Delete(entry);
+            }
+            else if ((attrs & FileAttributes.Directory) != 0)
+                RemoveTreeNoFollow(entry);
+            else
+            {
+                File.SetAttributes(entry, FileAttributes.Normal);
+                File.Delete(entry);
+            }
+        }
+        Directory.Delete(dir, recursive: false);
+    }
+
+    private static bool TryGitWorktree(string workspace, string sandbox)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("git",
+                $"-C \"{workspace}\" worktree add --detach \"{sandbox}\" HEAD")
+            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            using var proc = Process.Start(psi)!;
+            if (!proc.WaitForExit(60_000)) { proc.Kill(entireProcessTree: true); return false; }
+            return proc.ExitCode == 0 && Directory.Exists(sandbox);
+        }
+        catch { return false; }
+    }
+
+    private static void CopyTree(string src, string dst)
+    {
+        var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { ".git", ".spindle", "bin", "obj", "node_modules" };
+        foreach (var dir in Directory.EnumerateDirectories(src, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(src, dir);
+            if (rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                   .Any(s => skip.Contains(s))) continue;
+            Directory.CreateDirectory(Path.Combine(dst, rel));
+        }
+        foreach (var file in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(src, file);
+            if (rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                   .Any(s => skip.Contains(s))) continue;
+            var info = new FileInfo(file);
+            if (info.Length > 5 * 1024 * 1024) continue; // datasets/binaries stay out
+            var target = Path.Combine(dst, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
+    }
+
+    private static string BuildPrompt(TicketWorkOrder ticket, string specMarkdown,
+        List<string> repoFiles, string sandbox, ImplementProposal? prior,
+        string? repairFeedback)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Ticket: {ticket.Goal} (risk {ticket.RiskTier})");
+        sb.AppendLine("Acceptance checks:");
+        foreach (var c in ticket.AcceptanceChecks)
+            sb.AppendLine($"- {c.Id}: {c.Description}");
+        if (ticket.Constraints.Count > 0)
+            sb.AppendLine("Constraints: " + string.Join("; ", ticket.Constraints));
+        sb.AppendLine("\nApproved spec:\n" + Truncate(specMarkdown, 8000));
+        sb.AppendLine("\nRepo source files:\n" + string.Join("\n", repoFiles.Take(120)));
+        // Small existing sources the model may need to edit, capped hard.
+        var shown = 0;
+        foreach (var rel in repoFiles.Where(p => p.EndsWith(".cs") || p.EndsWith(".csproj")))
+        {
+            if (shown >= 6) break;
+            var path = Path.Combine(sandbox, rel);
+            if (!File.Exists(path) || new FileInfo(path).Length > 6000) continue;
+            sb.AppendLine($"\n--- {rel} ---\n" + File.ReadAllText(path));
+            shown++;
+        }
+        if (prior is not null)
+            sb.AppendLine("\nYour previous proposal files: " +
+                          string.Join(", ", prior.Files.Select(f => f.Path)));
+        if (repairFeedback is not null)
+            sb.AppendLine("\nREPAIR FEEDBACK:\n" + repairFeedback);
+        sb.AppendLine("\nReturn the JSON proposal now.");
+        return sb.ToString();
+    }
+
+    private static void ApplyProposal(string sandbox, ImplementProposal proposal,
+        Dictionary<string, string?> originals)
+    {
+        // Reconcile: files applied by an earlier repair iteration but
+        // dropped from this proposal are restored/removed, so sandbox
+        // state always equals the current proposal — a dropped broken
+        // file cannot keep failing the build, and a dropped helper
+        // cannot make a green build the patch cannot reproduce.
+        var wanted = proposal.Files
+            .Select(f => f.Path.Trim().Replace('\\', '/'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (rel, original) in originals)
+        {
+            if (wanted.Contains(rel)) continue;
+            var stale = Path.Combine(sandbox, rel);
+            if (original is null)
+            {
+                if (File.Exists(stale)) File.Delete(stale);
+            }
+            else File.WriteAllText(stale, original);
+        }
+        foreach (var f in proposal.Files)
+        {
+            var norm = f.Path.Trim().Replace('\\', '/');
+            var target = Path.GetFullPath(Path.Combine(sandbox, norm));
+            var root = Path.GetFullPath(sandbox) + Path.DirectorySeparatorChar;
+            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"jail escape at apply: {f.Path}");
+            if (!originals.ContainsKey(norm))
+                originals[norm] = File.Exists(target) ? File.ReadAllText(target) : null;
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllText(target, f.Content);
+        }
+    }
+
+    private static async Task<(bool BuildOk, string Output, bool? TestsOk)>
+        BuildAndTestAsync(string sandbox, CancellationToken ct)
+    {
+        var buildTarget = FindBuildTarget(sandbox);
+        if (buildTarget is null)
+            return (false, "no .sln/.csproj found in sandbox; nothing to build", null);
+        var (ok, output) = await RunDotnetAsync(
+            $"build \"{buildTarget}\" --nologo -v q", sandbox, ct);
+        if (!ok) return (false, output, null);
+        var testProject = FindTestProject(sandbox);
+        if (testProject is null) return (true, output, null);
+        var (testOk, testOutput) = await RunDotnetAsync(
+            $"test \"{testProject}\" --nologo -v q", sandbox, ct);
+        return (true, output + "\n" + testOutput, testOk);
+    }
+
+    private static string? FindBuildTarget(string sandbox)
+    {
+        var sln = Directory.EnumerateFiles(sandbox, "*.sln", SearchOption.AllDirectories)
+            .Where(p => !IsBuildOutput(p)).OrderBy(p => p.Length).FirstOrDefault();
+        if (sln is not null) return sln;
+        var projects = Directory.EnumerateFiles(sandbox, "*.csproj", SearchOption.AllDirectories)
+            .Where(p => !IsBuildOutput(p)).ToList();
+        return projects.FirstOrDefault(p =>
+                   File.ReadAllText(p).Contains("<OutputType>Exe</OutputType>"))
+               ?? projects.OrderBy(p => p.Length).FirstOrDefault();
+    }
+
+    private static string? FindTestProject(string sandbox) =>
+        Directory.EnumerateFiles(sandbox, "*.csproj", SearchOption.AllDirectories)
+            .Where(p => !IsBuildOutput(p))
+            .FirstOrDefault(p =>
+            {
+                var name = Path.GetFileNameWithoutExtension(p);
+                var text = File.ReadAllText(p);
+                return name.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
+                       text.Contains("xunit", StringComparison.OrdinalIgnoreCase) ||
+                       text.Contains("nunit", StringComparison.OrdinalIgnoreCase) ||
+                       text.Contains("MSTest", StringComparison.OrdinalIgnoreCase) ||
+                       text.Contains("Microsoft.NET.Test.Sdk", StringComparison.OrdinalIgnoreCase);
+            });
+
+    // Note: sandbox itself lives under .spindle/, so only bin/obj segments
+    // mark build output here — excluding .spindle would exclude everything.
+    private static bool IsBuildOutput(string path) =>
+        path.Replace('\\', '/').Split('/').Any(s => s is "bin" or "obj");
+
+    private static async Task<(bool Ok, string Output)> RunDotnetAsync(
+        string arguments, string workingDir, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo("dotnet", arguments)
+        {
+            WorkingDirectory = workingDir,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        using var proc = Process.Start(psi)!;
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
+        var stderrTask = proc.StandardError.ReadToEndAsync(ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(5));
+        try { await proc.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            try { proc.Kill(entireProcessTree: true); } catch { /* already gone */ }
+            return (false, "dotnet timed out after 5 minutes; process tree killed");
+        }
+        return (proc.ExitCode == 0, await stdoutTask + await stderrTask);
+    }
+
+    /// Unified patch vs first-seen originals. Line diff via LCS, capped —
+    /// proposals are byte-budgeted so this stays small.
+    private static (string Patch, int Ins, int Del, List<string> Changed)
+        BuildPatch(string sandbox, Dictionary<string, string?> originals)
+    {
+        var sb = new StringBuilder();
+        var ins = 0; var del = 0;
+        var changed = new List<string>();
+        foreach (var (rel, original) in originals.OrderBy(kv => kv.Key))
+        {
+            var currentPath = Path.Combine(sandbox, rel);
+            // Reconciled-away new file: no longer in sandbox, not in patch.
+            if (!File.Exists(currentPath) && original is null) continue;
+            var current = File.Exists(currentPath)
+                ? File.ReadAllText(currentPath) : "";
+            if (original == current) continue;
+            changed.Add(rel);
+            sb.AppendLine($"diff --git a/{rel} b/{rel}");
+            if (original is null) sb.AppendLine("new file mode 100644");
+            sb.AppendLine(original is null ? "--- /dev/null" : $"--- a/{rel}");
+            sb.AppendLine($"+++ b/{rel}");
+            var oldLines = SplitLines(original ?? "");
+            var newLines = SplitLines(current);
+            // Single whole-file hunk with real counts, so the patch is
+            // git-applyable, not just human-readable.
+            sb.AppendLine($"@@ -{(oldLines.Length == 0 ? 0 : 1)},{oldLines.Length} " +
+                          $"+{(newLines.Length == 0 ? 0 : 1)},{newLines.Length} @@");
+            foreach (var (tag, line) in DiffLines(oldLines, newLines))
+            {
+                sb.AppendLine(tag + line);
+                if (tag == '+') ins++;
+                if (tag == '-') del++;
+            }
+        }
+        return (sb.ToString(), ins, del, changed);
+    }
+
+    private static string[] SplitLines(string text)
+    {
+        if (text.Length == 0) return [];
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        // Trailing newline terminates the last line; it is not an extra
+        // empty line (hunk counts must match what git apply expects).
+        return lines[^1].Length == 0 ? lines[..^1] : lines;
+    }
+
+    private static IEnumerable<(char Tag, string Line)> DiffLines(
+        string[] oldLines, string[] newLines)
+    {
+        var n = oldLines.Length; var m = newLines.Length;
+        if ((long)n * m > 4_000_000)
+        {
+            foreach (var l in oldLines) yield return ('-', l);
+            foreach (var l in newLines) yield return ('+', l);
+            yield break;
+        }
+        var lcs = new int[n + 1, m + 1];
+        for (var i = n - 1; i >= 0; i--)
+            for (var j = m - 1; j >= 0; j--)
+                lcs[i, j] = oldLines[i] == newLines[j]
+                    ? lcs[i + 1, j + 1] + 1
+                    : Math.Max(lcs[i + 1, j], lcs[i, j + 1]);
+        int x = 0, y = 0;
+        while (x < n && y < m)
+        {
+            if (oldLines[x] == newLines[y]) { yield return (' ', oldLines[x]); x++; y++; }
+            else if (lcs[x + 1, y] >= lcs[x, y + 1]) { yield return ('-', oldLines[x]); x++; }
+            else { yield return ('+', newLines[y]); y++; }
+        }
+        while (x < n) yield return ('-', oldLines[x++]);
+        while (y < m) yield return ('+', newLines[y++]);
+    }
+
+    private static string Truncate(string text, int max) =>
+        text.Length <= max ? text : text[..max] + "\n…[truncated]";
+    private static string Tail(string text, int max) =>
+        text.Length <= max ? text : "…[tail]\n" + text[^max..];
+}

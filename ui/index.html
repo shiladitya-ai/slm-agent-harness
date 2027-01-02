@@ -505,6 +505,8 @@ async function showTicket(id){WORKSEL=id;
    <button class="primary" data-testid="work-spec-run" aria-label="Run spec station" onclick="specTicket(false)">Run spec</button>
    <button class="primary" data-testid="work-spec-dry" aria-label="Preview spec draft" onclick="specTicket(true)">Preview spec</button>
    <button class="primary" data-testid="work-spec-view" aria-label="View spec markdown" onclick="viewSpec()">View spec</button>
+   <button class="primary" data-testid="work-implement-run" aria-label="Run implement station in sandbox" onclick="implementTicket(false)">Run implement (sandbox)</button>
+   <button class="primary" data-testid="work-implement-dry" aria-label="Preview implement plan" onclick="implementTicket(true)">Preview implement</button>
    <button class="primary" data-testid="work-resume" aria-label="Resume report" onclick="resumeTicket()">Resume report</button>
   </div>
   <div class="row" style="margin-top:10px">
@@ -575,6 +577,20 @@ async function sendBackSpec(){if(!WORKSEL)return;
  const out=r.error?('error: '+r.error):
   `Spec sent back: packet superseded, approval invalidated, next=${r.nextStation??'done'}. Run spec to redraft.`;
  if(!r.error){await loadWork();await showTicket(WORKSEL);}
+ $('work-action-out').textContent=out;}
+async function implementTicket(dryRun){if(!WORKSEL)return;
+ $('work-action-out').textContent='Running implement'+(dryRun?' preview':' in sandbox')+'…';
+ const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/implement',
+  {method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({dryRun})})).json();
+ const out=r.error?('error: '+r.error):
+  `Implement: ${r.status} via ${r.model} (branch ${r.branch}, sandbox ${r.sandboxMode})\n`+
+  (r.evidence||[]).map(e=>'  evidence: '+e).join('\n')+
+  ((r.changedFiles||[]).length?`\nDiff: ${r.changedFiles.length} file(s) +${r.insertions}/-${r.deletions} [${r.changedFiles.join(', ')}] patch=${r.patchRef}`:'')+
+  (r.status==='completed'?`\nSandbox only — working tree untouched. Next=${r.nextStation??'done'}`
+   :r.status==='dry-run-plan'?'\nPreview: plan only, nothing written.'
+   :'\nNot completed; sandbox kept for inspection, resumable.');
+ if(r.status==='completed'){await loadWork();await showTicket(WORKSEL);}
  $('work-action-out').textContent=out;}
 async function resumeTicket(){if(!WORKSEL)return;
  const r=await(await fetch('/api/tickets/'+encodeURIComponent(WORKSEL)+'/resume',

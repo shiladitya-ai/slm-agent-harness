@@ -1,0 +1,88 @@
+# Phase 4i — Implement station
+
+Code from a human-approved spec, written only inside an isolated sandbox,
+verified by the compiler — never by the model's own claim.
+
+## Safety contract (deterministic, not prompt advice)
+
+- **Entry**: spec station Completed, spec handoff packet present and not
+  superseded, and the spec hash re-computed from disk equals both the
+  packet artifact hash and the approved hash. A spec edited after approval
+  refuses entry.
+- **Sandbox**: `.spindle/sandboxes/<ticket>/` — `git worktree` (detached)
+  when the workspace is a repo, else a copy excluding
+  `.git`/`bin`/`obj`/`node_modules`/`.spindle` and files >5MB. The user's
+  working tree is never edited. Branch name `spindle/<ticket-short>` is
+  recorded for the downstream draft-PR step; this station has no
+  commit/push/merge operation.
+- **Path jail**: model proposals are full file contents, schema-constrained.
+  Every path must be relative with no `..`, no `.spindle`/`.git`/
+  `.github/workflows`, no secret-looking filenames (`.env`, `*.pem`,
+  credentials…), extension allowlist (`.cs`, `.json`, `.md`, `.txt`, `.xml` — build/CI
+  definition files `.csproj`/`.props`/`.targets`/YAML refused: MSBuild
+  Exec and pipeline YAML execute outside the sandbox and can weaken
+  the verifier; code must compile inside an existing project),
+  ≤12 files, ≤64KB/file, ≤256KB total, each file mapped to acceptance
+  check ids, every ticket check mapped. A rejected proposal writes nothing
+  and returns validation errors as repair feedback.
+- **Verifier**: `dotnet build` in the sandbox (solution preferred, else the
+  executable project), plus `dotnet test` when a test project exists.
+  A changed `.cs` file outside any existing project's directory is
+  refused before writing — it would never compile and green would be
+  vacuous. Overwriting an existing test/self-test file is refused
+  (new test files welcome); symlink/junction path components are
+  refused so writes cannot escape through a link. Each run starts
+  from a pristine sandbox (prior attempt kept inspectable until then),
+  and repair iterations reconcile dropped files out of the sandbox,
+  so the patch baseline is always the repo, never a prior attempt.
+  Build/test failure feeds the output tail back to the model for at most
+  `--max-iters` (default 3) repair iterations. The station completes only
+  on green build (and green tests when present); otherwise it checkpoints
+  **Failed** with evidence, sandbox + patch kept, resumable.
+- **Acceptance evidence**: per check, mapped files + build result. Checks
+  are marked **Pass** only when tests actually ran green with non-manual
+  evidence; with no test project they stay **Manual** pending the
+  test-generation/verify stations — build-green alone does not overclaim.
+- **Output**: `.spindle/patches/<ticket>.patch` (git-applyable unified diff vs sandbox
+  baseline, whole-file hunks with real counts), diff stat, changed-files hash, handoff packet
+  `.spindle/handoffs/<ticket>-implement.json` to the next station in plan.
+- `--dry-run` prints the plan and writes nothing. `--no-model` is a
+  labelled scaffold that never completes the station.
+
+If the component named in the spec does not exist in the repo (e.g. a
+payment client in the harness repo itself), the model is instructed to
+create it as a new component plus a plain-assert self-check file that
+compiles in the existing project, labelled as an assumption in evidence.
+That is expected behaviour for the first gate ticket, not an error.
+
+## Commands
+
+```powershell
+cd D:\git-shiladitya.ai\slm-agent-harness
+git pull
+dotnet build src\SpindleHarness.Cli\SpindleHarness.Cli.csproj
+dotnet run --project src\SpindleHarness.Cli -- implement selftest
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e --dry-run
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e
+dotnet run --project src\SpindleHarness.Cli -- implement eval .
+Get-Content .spindle\patches\ticket-20261231062343-5f082e.patch
+dotnet run --project src\SpindleHarness.Cli -- ui . 5080
+```
+
+Work UI: ticket detail → **Run implement (sandbox)** / **Preview
+implement**, same engine as the CLI, diff summary in the output panel.
+
+## Gate (user machine)
+
+1. `implement selftest` → `ALL PASS (17/17)`.
+2. Dry-run on the jitter ticket prints the plan, writes nothing.
+3. Real run: model proposes jailed files, sandbox build green within
+   3 iterations (repair iterations are fine — they are the design),
+   patch file + diff stat printed, station Completed, next advances.
+   Working tree untouched: `git status` shows no new source files
+   (`.spindle/` artifacts only).
+4. `implement eval .` reports build-green first-pass vs after-repair on
+   the 10-item golden set (`lab/phase4/implement-golden.jsonl`), honestly.
+
+Catalog gate: checks pass, diff within declared scope. The golden set is
+the first measure, not the gate itself.
