@@ -254,6 +254,28 @@ public static class WorkQueue
         };
     }
 
+    /// Phase 4j test-generation from the UI: same engine as CLI
+    /// ticket testgen. Sandbox-only writes; results returned.
+    public static async Task<object?> TestGen(string workspace, string ticketId,
+        bool dryRun, bool force, CancellationToken ct)
+    {
+        if (new TicketStore(workspace).Load(ticketId) is null) return null;
+        var config = HarnessConfig.Load(workspace);
+        var r = await TestGenStation.RunAsync(workspace, ticketId,
+            config.BuildGateway(), config.LocalModel, dryRun,
+            maxIters: 3, ct, force: force);
+        return new
+        {
+            r.TicketId, r.Status, r.SandboxRef, r.SandboxMode,
+            r.ImplementPatchRef, r.TestPatchRef, r.ChangedFilesHash,
+            r.ChangedFiles, r.ComponentFiles, r.PassedChecks, r.ManualChecks,
+            r.Assertions, r.TestMethods, r.Mutation, r.Insertions, r.Deletions,
+            r.Iterations, r.ModelCalls, r.UsedFallback, r.Model,
+            r.Evidence, r.ValidationErrors, r.Applied, r.NextStation,
+            r.HandoffPacketRef,
+        };
+    }
+
     public static object? ResumeReport(string workspace, string ticketId)
     {
         var store = new TicketStore(workspace);

@@ -133,17 +133,17 @@ public static class WorkQueueSelfTest
                 connect.GetProperty("degradedCount").GetInt32() == 0 &&
                 connect.GetProperty("contractCount").GetInt32() == 4);
             Check("factory train: past/current/next derived deterministically",
-                stations.GetProperty("pastCount").GetInt32() == 7 &&
+                stations.GetProperty("pastCount").GetInt32() == 8 &&
                 stations.GetProperty("currentCount").GetInt32() == 1 &&
-                stations.GetProperty("nextCount").GetInt32() == 6 &&
-                stations.GetProperty("currentId").GetString() == "test-generation" &&
+                stations.GetProperty("nextCount").GetInt32() == 5 &&
+                stations.GetProperty("currentId").GetString() == "dependency-upgrade" &&
                 stations.GetProperty("nextThree").GetArrayLength() == 3 &&
                 stations.GetProperty("stations").EnumerateArray()
                     .Count(x => x.GetProperty("state").GetString() == "current") == 1 &&
                 stations.GetProperty("stations").EnumerateArray()
                     .Where(x => x.GetProperty("state").GetString() == "next")
                     .Select(x => x.GetProperty("todoNumber").GetInt32())
-                    .SequenceEqual(Enumerable.Range(1, 6)));
+                    .SequenceEqual(Enumerable.Range(1, 5)));
             Check("factory: station payload carries full contract",
                 stations.GetProperty("stations").EnumerateArray().All(x =>
                     x.GetProperty("input").GetString()!.Length > 0 &&
@@ -219,6 +219,9 @@ public static class WorkQueueSelfTest
         Check("work: implement run/preview buttons wired",
             html.Contains("work-implement-run") && html.Contains("work-implement-dry") &&
             html.Contains("/implement"));
+        Check("work: testgen run/preview buttons wired",
+            html.Contains("work-testgen-run") && html.Contains("work-testgen-dry") &&
+            html.Contains("/testgen"));
         Check("work: triage run/preview buttons wired",
             html.Contains("work-triage-run") && html.Contains("work-triage-dry") &&
             html.Contains("/triage"));

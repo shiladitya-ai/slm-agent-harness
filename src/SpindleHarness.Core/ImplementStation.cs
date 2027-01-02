@@ -802,7 +802,7 @@ public static class ImplementStation
             .ThenBy(p => p).Take(200).ToList();
     }
 
-    private static string PrepareSandbox(string workspace, string sandbox)
+    internal static string PrepareSandbox(string workspace, string sandbox)
     {
         if (Directory.Exists(sandbox))
         {
@@ -1094,7 +1094,7 @@ public static class ImplementStation
         return oneLine.Length <= 600 ? oneLine : oneLine[..600] + "…";
     }
 
-    private static void ApplyProposal(string sandbox, ImplementProposal proposal,
+    internal static void ApplyProposal(string sandbox, ImplementProposal proposal,
         Dictionary<string, string?> originals)
     {
         // Reconcile: files applied by an earlier repair iteration but
@@ -1195,7 +1195,7 @@ public static class ImplementStation
     private static bool IsBuildOutput(string path) =>
         path.Replace('\\', '/').Split('/').Any(s => s is "bin" or "obj");
 
-    private static async Task<(bool Ok, string Output)> RunDotnetAsync(
+    internal static async Task<(bool Ok, string Output)> RunDotnetAsync(
         string arguments, string workingDir, CancellationToken ct)
     {
         var psi = new ProcessStartInfo("dotnet", arguments)
@@ -1204,7 +1204,14 @@ public static class ImplementStation
             RedirectStandardOutput = true, RedirectStandardError = true,
             UseShellExecute = false,
         };
-        using var proc = Process.Start(psi)!;
+        Process proc;
+        try { proc = Process.Start(psi)!; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
+                                       or InvalidOperationException)
+        {
+            return (false, $"dotnet not runnable: {ex.Message}");
+        }
+        using var procScope = proc;
         var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = proc.StandardError.ReadToEndAsync(ct);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -1220,7 +1227,7 @@ public static class ImplementStation
 
     /// Unified patch vs first-seen originals. Line diff via LCS, capped —
     /// proposals are byte-budgeted so this stays small.
-    private static (string Patch, int Ins, int Del, List<string> Changed)
+    internal static (string Patch, int Ins, int Del, List<string> Changed)
         BuildPatch(string sandbox, Dictionary<string, string?> originals)
     {
         var sb = new StringBuilder();

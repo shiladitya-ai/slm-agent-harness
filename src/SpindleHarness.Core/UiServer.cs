@@ -180,6 +180,7 @@ public static class UiServer
     /// POST /api/tickets/<id>/spec-approve  hash-bound plan approval
     /// POST /api/tickets/<id>/spec-sendback send-back, packet superseded
     /// POST /api/tickets/<id>/implement   implement in sandbox (Phase 4i)
+    /// POST /api/tickets/<id>/testgen     test generation in sandbox (Phase 4j)
     private static async Task TicketRouteAsync(
         HttpListenerContext ctx, string workspace, string path, CancellationToken ct)
     {
@@ -293,6 +294,31 @@ public static class UiServer
                 try
                 {
                     var result = await WorkQueue.Implement(workspace, id, dryRun, ct);
+                    if (result is null) await NotFoundTicket(ctx, id);
+                    else await JsonAsync(ctx, result);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    await JsonAsync(ctx, new { error = ex.Message });
+                }
+            }
+            else if (action == "testgen" && ctx.Request.HttpMethod == "POST")
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream);
+                var body = await reader.ReadToEndAsync(ct);
+                var dryRun = false; var force = false;
+                if (body.Trim().Length > 0)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    var r = doc.RootElement;
+                    dryRun = r.TryGetProperty("dryRun", out var d) &&
+                             d.ValueKind == JsonValueKind.True;
+                    force = r.TryGetProperty("force", out var f) &&
+                            f.ValueKind == JsonValueKind.True;
+                }
+                try
+                {
+                    var result = await WorkQueue.TestGen(workspace, id, dryRun, force, ct);
                     if (result is null) await NotFoundTicket(ctx, id);
                     else await JsonAsync(ctx, result);
                 }
