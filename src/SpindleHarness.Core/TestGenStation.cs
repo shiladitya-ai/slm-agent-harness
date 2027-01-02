@@ -348,13 +348,18 @@ public static class TestGenStation
             File.WriteAllText(target, content);
         }
         var recomputed = ChangedFilesHash(patchFiles);
-        if (recomputed != packet.ArtifactHash)
+        if (!SpecStation.ChangedFilesHashMatches(
+                patchFiles, packet.ArtifactHash, out var legacyVariant))
             throw new InvalidOperationException(
                 $"implement patch hash mismatch: sandbox {recomputed[..12]} != " +
                 $"packet {packet.ArtifactHash[..12]}; tests would grade a " +
                 "different implementation than the one approved");
         result.Evidence.Add($"sandbox {result.SandboxRef} via {result.SandboxMode}; " +
-            $"implement patch re-applied, hash {recomputed[..12]} verified");
+            $"implement patch re-applied, hash {recomputed[..12]} verified" +
+            (legacyVariant
+                ? " (packet hash was pre-normalization line-ending variant; " +
+                  "content identical)"
+                : ""));
 
         var originals = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         WriteScaffold(sandbox, componentFiles, originals);
@@ -658,9 +663,7 @@ public static class TestGenStation
     }
 
     public static string ChangedFilesHash(IReadOnlyDictionary<string, string> files) =>
-        SpecStation.HashOf(string.Join("\n", files.Keys
-            .OrderBy(k => k, StringComparer.Ordinal)
-            .Select(c => c + ":" + SpecStation.HashOf(files[c]))));
+        SpecStation.ChangedFilesHash(files);
 
     private static void WriteScaffold(string sandbox,
         List<string> componentFiles,
@@ -837,11 +840,10 @@ public static class TestGenStation
             ImplementStation.BuildPatch(sandbox, originals);
         result.Insertions = ins; result.Deletions = del;
         result.ChangedFiles = changed;
-        result.ChangedFilesHash = SpecStation.HashOf(
-            string.Join("\n", changed.Select(c =>
-                c + ":" + SpecStation.HashOf(
-                    File.Exists(Path.Combine(sandbox, c))
-                        ? File.ReadAllText(Path.Combine(sandbox, c)) : ""))));
+        result.ChangedFilesHash = SpecStation.ChangedFilesHash(
+            changed.ToDictionary(c => c, c =>
+                File.Exists(Path.Combine(sandbox, c))
+                    ? File.ReadAllText(Path.Combine(sandbox, c)) : ""));
         var patchPath = Path.Combine(workspace, result.TestPatchRef);
         Directory.CreateDirectory(Path.GetDirectoryName(patchPath)!);
         File.WriteAllText(patchPath, patch);

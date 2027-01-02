@@ -177,6 +177,35 @@ public static class TestGenSelfTest
         var roots = new List<string>();
         try
         {
+            // Windows line endings: CRLF fixture/packet vs LF patch
+            // reconstruction must hash identically; a pre-normalization
+            // packet hash (raw CRLF bytes) is accepted as legacy variant;
+            // real content change still mismatches.
+            var lfFiles = new Dictionary<string, string>
+                { ["PaymentRetry.cs"] = Component.Replace("\r\n", "\n") };
+            var crlfFiles = new Dictionary<string, string>
+                { ["PaymentRetry.cs"] = lfFiles["PaymentRetry.cs"]
+                    .Replace("\n", "\r\n") };
+            var noTrailing = new Dictionary<string, string>
+                { ["PaymentRetry.cs"] = lfFiles["PaymentRetry.cs"]
+                    .TrimEnd('\n') };
+            var legacyPacketHash = SpecStation.HashOf(
+                "PaymentRetry.cs:" + SpecStation.HashOf(
+                    crlfFiles["PaymentRetry.cs"]));
+            var tampered = new Dictionary<string, string>
+                { ["PaymentRetry.cs"] = lfFiles["PaymentRetry.cs"]
+                    .Replace(">= 500", "> 500") };
+            Check("hash: CRLF/LF/trailing-newline canonical, legacy packet " +
+                  "accepted, tamper refused",
+                TestGenStation.ChangedFilesHash(crlfFiles) ==
+                    TestGenStation.ChangedFilesHash(lfFiles) &&
+                TestGenStation.ChangedFilesHash(noTrailing) ==
+                    TestGenStation.ChangedFilesHash(lfFiles) &&
+                SpecStation.ChangedFilesHashMatches(
+                    lfFiles, legacyPacketHash, out var legacy) && legacy &&
+                !SpecStation.ChangedFilesHashMatches(
+                    tampered, legacyPacketHash, out _));
+
             // Validation guards: tautology, external framework, csproj edit.
             var ws0 = MakeWorkspace(out _, out var t0); roots.Add(ws0);
             ImplementProposal P(string content, string path =
@@ -332,6 +361,13 @@ public static class TestGenSelfTest
                 afterForce.Station("code-review")!.State == StationState.Pending &&
                 afterForce.AcceptanceChecks
                     .All(c => c.Status == AcceptanceStatus.Pass));
+        }
+        catch (Exception ex)
+        {
+            // A station exception is a FAIL line, never an unhandled crash
+            // that hides which checks already ran.
+            Check($"selftest completed without exception ({ex.GetType().Name}: " +
+                  $"{ex.Message})", false);
         }
         finally
         {

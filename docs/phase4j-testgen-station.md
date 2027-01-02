@@ -94,7 +94,7 @@ engine as the CLI.
 
 ## Gate (owner's machine)
 
-Expected: `TestGen self-test: ALL PASS (11/11)`; dry-run plan only;
+Expected: `TestGen self-test: ALL PASS (12/12)`; dry-run plan only;
 real run on the jitter ticket completes with `PaymentRetryChecks.cs`
 covering ac-1 (backoff), ac-2 (408/429/5xx, boundary 500, negative
 404/200), ac-3 (tests exist and run) — checks Pass, mutation killed
@@ -103,3 +103,16 @@ covering ac-1 (backoff), ac-2 (408/429/5xx, boundary 500, negative
 reports checks-pass first-pass vs after-repair over 10 components;
 catalog gate (kill ≥70% seeded mutants) is set after this pilot, not
 claimed by it.
+
+## Windows line-ending hash fix
+
+Changed-files hashing is canonical (`SpecStation.ChangedFilesHash`):
+CRLF/CR normalize to LF, BOM stripped, one trailing newline, sorted
+forward-slash paths — shared by implement (packet) and test-generation
+(recompute from patch). Patch reconstruction always yields LF, while a
+Windows checkout makes raw-string fixtures CRLF and model JSON may be
+either; hashing raw bytes refused the exact approved implementation.
+Pre-normalization packet hashes are accepted when they match only a
+line-ending/trailing-newline variant of the same content (evidence
+notes the legacy variant); real content differences still mismatch.
+Self-test exceptions report as a FAIL line, never an unhandled crash.

@@ -637,11 +637,10 @@ public static class ImplementStation
             var (patch, ins, del, changed) = BuildPatch(sandbox, originals);
             result.Insertions = ins; result.Deletions = del;
             result.ChangedFiles = changed;
-            result.ChangedFilesHash = SpecStation.HashOf(
-                string.Join("\n", changed.Select(c =>
-                    c + ":" + SpecStation.HashOf(
-                        File.Exists(Path.Combine(sandbox, c))
-                            ? File.ReadAllText(Path.Combine(sandbox, c)) : ""))));
+            result.ChangedFilesHash = SpecStation.ChangedFilesHash(
+                changed.ToDictionary(c => c, c =>
+                    File.Exists(Path.Combine(sandbox, c))
+                        ? File.ReadAllText(Path.Combine(sandbox, c)) : ""));
             var patchPath = Path.Combine(workspace, PatchRefFor(ticketId));
             Directory.CreateDirectory(Path.GetDirectoryName(patchPath)!);
             File.WriteAllText(patchPath, patch);

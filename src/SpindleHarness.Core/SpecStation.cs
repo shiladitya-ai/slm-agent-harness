@@ -92,6 +92,62 @@ public static class SpecStation
     public static string HashOf(string content) => Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
 
+    /// Canonical form for changed-files hashing: line endings are not
+    /// content. Windows checkouts (CRLF raw-string fixtures), model JSON
+    /// (LF or CRLF), and patch reconstruction (always LF + trailing
+    /// newline) must hash identically, or test-generation refuses the
+    /// exact implementation implement approved. BOM stripped; exactly
+    /// one trailing newline for non-empty content.
+    public static string NormalizeForHash(string content)
+    {
+        var text = content.TrimStart('\uFEFF')
+            .Replace("\r\n", "\n").Replace("\r", "\n");
+        return text.Length == 0 ? text : text.TrimEnd('\n') + "\n";
+    }
+
+    /// The one changed-files hash every station uses: sorted paths,
+    /// forward slashes, canonical content. Implement writes it into the
+    /// packet; test-generation recomputes it from the patch.
+    public static string ChangedFilesHash(
+        IReadOnlyDictionary<string, string> files) =>
+        HashOf(string.Join("\n", files.Keys
+            .Select(k => k.Replace('\\', '/'))
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .Select(c => c + ":" + HashOf(NormalizeForHash(
+                files.TryGetValue(c, out var v) ? v :
+                files.First(kv => kv.Key.Replace('\\', '/') == c).Value)))));
+
+    /// Pre-normalization packets hashed raw sandbox bytes. Accept a
+    /// packet hash that matches only line-ending / trailing-newline
+    /// variants of the same content, so existing tickets do not need a
+    /// rerun; any real content difference still mismatches.
+    public static bool ChangedFilesHashMatches(
+        IReadOnlyDictionary<string, string> files, string packetHash,
+        out bool legacyVariant)
+    {
+        legacyVariant = false;
+        if (ChangedFilesHash(files) == packetHash) return true;
+        var canonical = files.ToDictionary(kv => kv.Key,
+            kv => NormalizeForHash(kv.Value));
+        string RawHash(Func<string, string> variant) => HashOf(string.Join(
+            "\n", canonical.Keys.OrderBy(k => k, StringComparer.Ordinal)
+                .Select(c => c + ":" + HashOf(variant(canonical[c])))));
+        foreach (var variant in new Func<string, string>[]
+        {
+            c => c.Replace("\n", "\r\n"),
+            c => c.TrimEnd('\n'),
+            c => c.TrimEnd('\n').Replace("\n", "\r\n"),
+        })
+        {
+            if (RawHash(variant) == packetHash)
+            {
+                legacyVariant = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static readonly Regex PathLike = new(
         @"(?<![\w.-])(?:[\w.-]+/)+[\w.-]+\.(?:cs|csproj|json|md|yml|yaml|py|ts|tsx|js|html)\b",
         RegexOptions.Compiled);

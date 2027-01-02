@@ -49,7 +49,16 @@ if (argsList.Count < 1 || argsList[0] is not ("testgen" or "implement" or "spec"
 if (argsList[0] == "testgen")
 {
     if (argsList.Count < 2) { Console.WriteLine("Usage: spindle testgen selftest | testgen eval [workspace-root] [--model <name>] [--no-model]"); return 2; }
-    if (argsList[1] == "selftest") return TestGenSelfTest.Run();
+    if (argsList[1] == "selftest")
+    {
+        try { return TestGenSelfTest.Run(); }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"FAIL  testgen selftest exception: {ex.Message}");
+            Console.WriteLine("TestGen self-test: 1 FAILED (exception)");
+            return 1;
+        }
+    }
     if (argsList[1] == "eval")
     {
         var ws = argsList.Count > 2 && !argsList[2].StartsWith("--")
