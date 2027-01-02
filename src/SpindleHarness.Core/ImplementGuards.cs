@@ -21,7 +21,13 @@ namespace SpindleHarness.Core;
 //     core infrastructure files are refused unless the ticket explicitly
 //     names the exact path — the 2027-01-01 force run rewrote
 //     AgentLoop.cs at 34-38K chars, truncating the JSON and leaving a
-//     +37/-98 destructive patch. New work is one new small file.
+//     +37/-98 destructive patch. New work is one new small file;
+//   - BCL-only scope: test files (*Test.cs/*Tests.cs) belong to the
+//     test-generation station and external packages (Moq/Xunit/...) the
+//     owning project does not reference can never compile — the next
+//     force run paired a good PaymentClient.cs with a Moq/Xunit
+//     PaymentClientTests.cs and burned iterations on a build failure
+//     validation could have named pre-write.
 public static class ImplementGuards
 {
     public static string? ScopeViolation(string path, TicketWorkOrder? ticket)
@@ -143,6 +149,119 @@ public static class ImplementGuards
                     .Equals(relToProject, StringComparison.OrdinalIgnoreCase));
         }
         return true;
+    }
+
+    /// Test-file shape: *Test.cs / *Tests.cs. Tests are the
+    /// test-generation station's job, with its own project and packages;
+    /// implement proposing them inside a non-test project only produces
+    /// uncompilable Moq/Xunit references.
+    public static bool IsTestFileName(string norm)
+    {
+        var file = norm.Split('/')[^1];
+        return file.EndsWith("Tests.cs", StringComparison.OrdinalIgnoreCase) ||
+               file.EndsWith("Test.cs", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// Does this project legitimately host tests (test SDK / framework
+    /// package referenced, or a *Test* project name)?
+    public static bool IsTestProject(string sandbox, string csprojRel)
+    {
+        var name = Path.GetFileNameWithoutExtension(csprojRel);
+        if (name.Contains("Test", StringComparison.OrdinalIgnoreCase)) return true;
+        var path = Path.Combine(sandbox, csprojRel);
+        if (!File.Exists(path)) return false;
+        var text = File.ReadAllText(path);
+        return text.Contains("Microsoft.NET.Test.Sdk", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("xunit", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("nunit", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("MSTest", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Known external-package namespace roots. A using under one of these
+    // compiles only when the owning project references the package;
+    // implement may not add packages (csproj edits are refused), so an
+    // unreferenced one is a guaranteed build failure named pre-write.
+    private static readonly string[] ExternalNamespaceRoots =
+    [
+        "Moq", "Xunit", "NUnit", "FluentAssertions", "Newtonsoft",
+        "Serilog", "AutoMapper", "MediatR", "Polly", "RestSharp",
+        "Dapper", "StackExchange", "MongoDB", "Npgsql", "MySqlConnector",
+        "Confluent", "MassTransit", "Hangfire", "Quartz", "Bogus",
+        "Shouldly", "NSubstitute", "FakeItEasy", "Castle", "Grpc",
+        "Google", "Amazon", "Azure", "OpenAI", "Anthropic",
+    ];
+
+    /// BCL-only scope, sandbox-aware: every using directive must be
+    /// System.* (BCL), a namespace already declared in the owning
+    /// project's existing sources, or backed by a PackageReference /
+    /// FrameworkReference in the owning csproj. Anything else — Moq,
+    /// Xunit, Newtonsoft, ... — is refused with repair feedback to
+    /// implement the component only, BCL only. Fully-qualified external
+    /// type names without a using are still caught by the build, whose
+    /// compiler errors now print in evidence.
+    public static List<string> ExternalPackageViolations(
+        ImplementFile f, string sandbox, (string Dir, string Csproj)? owner)
+    {
+        var errors = new List<string>();
+        if (!f.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            return errors;
+        var norm = f.Path.Trim().Replace('\\', '/');
+        var references = new List<string>();
+        if (owner is not null)
+        {
+            var csprojPath = Path.Combine(sandbox, owner.Value.Csproj);
+            if (File.Exists(csprojPath))
+                foreach (Match m in Regex.Matches(File.ReadAllText(csprojPath),
+                             @"<(?:PackageReference|FrameworkReference)\s+Include\s*=\s*""([^""]+)""",
+                             RegexOptions.IgnoreCase))
+                    references.Add(m.Groups[1].Value);
+        }
+        var declared = DeclaredNamespaces(sandbox, owner?.Dir ?? "");
+        foreach (Match m in Regex.Matches(f.Content ?? "",
+                     @"^\s*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w\.]+)\s*;",
+                     RegexOptions.Multiline))
+        {
+            var ns = m.Groups[1].Value;
+            var root = ns.Split('.')[0];
+            if (root.Equals("System", StringComparison.OrdinalIgnoreCase)) continue;
+            if (declared.Any(d => ns.Equals(d, StringComparison.OrdinalIgnoreCase) ||
+                    ns.StartsWith(d + ".", StringComparison.OrdinalIgnoreCase) ||
+                    d.StartsWith(ns + ".", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            var referenced = references.Any(r =>
+                r.Contains(root, StringComparison.OrdinalIgnoreCase) ||
+                root.Contains(r.Split('.')[0], StringComparison.OrdinalIgnoreCase));
+            if (referenced) continue;
+            var known = ExternalNamespaceRoots.Contains(root,
+                StringComparer.OrdinalIgnoreCase);
+            errors.Add(
+                $"external package refused: using {ns} in {norm} is " +
+                (known ? "not BCL and " : "") +
+                "not referenced by the owning project" +
+                (owner is null ? "" : $" ({owner.Value.Csproj})") +
+                "; implement the component only, BCL only (System.*) — " +
+                "no new packages, and tests belong to the test-generation station");
+        }
+        return errors;
+    }
+
+    /// Namespaces already declared by existing sources under the owning
+    /// project directory — the project's own code is always in scope.
+    private static List<string> DeclaredNamespaces(string sandbox, string dirRel)
+    {
+        var result = new List<string>();
+        var dir = dirRel.Length == 0 ? sandbox : Path.Combine(sandbox, dirRel);
+        if (!Directory.Exists(dir)) return result;
+        foreach (var file in Directory.EnumerateFiles(dir, "*.cs",
+                     SearchOption.AllDirectories).Take(200))
+        {
+            if (file.Replace('\\', '/').Split('/').Any(s => s is "bin" or "obj"))
+                continue;
+            foreach (Match m in Regex.Matches(File.ReadAllText(file),
+                         @"^\s*namespace\s+([\w\.]+)", RegexOptions.Multiline))
+                result.Add(m.Groups[1].Value);
+        }
+        return result;
     }
 
     /// Existing in-scope projects, for the model prompt: new code goes

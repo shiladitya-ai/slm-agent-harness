@@ -214,3 +214,41 @@ git status
 Expected: patch touches only a new small file under
 `src/SpindleHarness.Core/` (e.g. `PaymentRetry.cs`), `AgentLoop.cs`
 untouched, status `completed-manual-checks` pending test generation.
+
+## BCL-only scope and error evidence (2027-01-01 third force-run finding)
+
+The budgets worked: the model produced a good small `PaymentClient.cs` —
+paired with `PaymentClientTests.cs` using Moq/Xunit, which the Core
+project does not reference, so the build failed and later iterations
+were validation-rejected with only error counts shown.
+
+- **Test files refused in implement**: `*Test.cs`/`*Tests.cs` outside a
+  real test project (test SDK/framework referenced) is refused
+  pre-write; tests belong to the test-generation station, acceptance
+  checks stay Manual until then.
+- **BCL-only usings**: every `using` must be `System.*`, a namespace
+  the owning project already declares, or backed by a
+  PackageReference/FrameworkReference in the owning csproj. Moq,
+  Xunit, NUnit, Newtonsoft, etc. unreferenced are refused pre-write
+  with repair feedback: remove the test file, implement the component
+  only, BCL only. Prompt states the same up front.
+- **Error evidence, not counts**: each validation error prints as its
+  own evidence line, and a failed build/test prints the first
+  compiler/test error lines (deduped, capped) — diagnosable from CLI
+  output alone.
+
+Gate rerun (self-test now 30/30):
+
+```powershell
+git pull
+dotnet build src\SpindleHarness.Cli\SpindleHarness.Cli.csproj
+dotnet run --project src\SpindleHarness.Cli -- implement selftest
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e --force
+Get-Content .spindle\patches\ticket-20261231062343-5f082e.patch
+git status
+```
+
+Expected: patch is the component file only under
+`src/SpindleHarness.Core/`, no test file, status
+`completed-manual-checks` pending test generation; any rejection
+prints its exact validation/build errors.

@@ -20,6 +20,7 @@ public static class ImplementSelfTest
         public int Calls;
         public int LastMaxTokens;
         public string LastUserPrompt = "";
+        public List<string> UserPrompts = new();
         public Task<string> CompleteStructuredAsync(string systemPrompt,
             string userPrompt, JsonElement schema, int maxTokens, CancellationToken ct)
         {
@@ -27,6 +28,7 @@ public static class ImplementSelfTest
             Calls++;
             LastMaxTokens = maxTokens;
             LastUserPrompt = userPrompt;
+            UserPrompts.Add(userPrompt);
             return Task.FromResult(r);
         }
     }
@@ -495,6 +497,60 @@ public static class ImplementSelfTest
                 File.ReadAllText(sandboxAgentLoop) == largeExisting &&
                 ImplementGuards.RewriteViolations("AgentLoop.cs",
                     largeExisting, GoodCode, t17).Count >= 2);
+
+            // BCL-only scope (2027-01-01 third force run): good component
+            // + Moq/Xunit test file in a non-test project. Validation must
+            // refuse pre-write, print the actual errors in evidence, and
+            // repair feedback must say remove tests / BCL only; the
+            // component-only resubmission completes.
+            var ws18 = MakeWorkspace(out _, out var t18); roots.Add(ws18);
+            var withTests = JsonSerializer.Serialize(new
+            {
+                summary = "Add payment client with retry and tests",
+                files = new[]
+                {
+                    new
+                    {
+                        path = "PaymentClient.cs", content = GoodCode,
+                        rationale = "component",
+                        acceptanceCheckIds = new[] { "ac-1", "ac-2" },
+                    },
+                    new
+                    {
+                        path = "PaymentClientTests.cs",
+                        content = "using Moq;\nusing Xunit;\nnamespace Demo;\n" +
+                                  "public class PaymentClientTests { [Fact] public void T() { } }\n",
+                        rationale = "tests",
+                        acceptanceCheckIds = new[] { "ac-1" },
+                    },
+                },
+            });
+            var bclFake = new FakeGateway(withTests,
+                Proposal("PaymentClient.cs", GoodCode));
+            var r18 = ImplementStation.RunAsync(ws18, t18.Id, bclFake,
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("bcl: Moq/Xunit test file refused pre-write, errors printed, repair completes",
+                r18.Status.StartsWith("completed") && r18.Iterations == 2 &&
+                r18.ChangedFiles.SequenceEqual(new[] { "PaymentClient.cs" }) &&
+                r18.Evidence.Any(e => e.Contains("validation error:") &&
+                    e.Contains("test file refused")) &&
+                r18.Evidence.Any(e => e.Contains("validation error:") &&
+                    e.Contains("external package refused") && e.Contains("Moq")) &&
+                r18.Evidence.Any(e => e.Contains("external package refused") &&
+                    e.Contains("Xunit")) &&
+                bclFake.UserPrompts.Count == 2 &&
+                bclFake.UserPrompts[1].Contains("test-generation") &&
+                bclFake.UserPrompts[1].Contains("BCL only"));
+
+            // Build-error evidence: first compiler errors named, not FAIL only.
+            var errLines = ImplementStation.FirstErrorLines(
+                "PaymentClientTests.cs(1,7): error CS0246: The type or namespace name 'Moq' could not be found\n" +
+                "PaymentClientTests.cs(1,7): error CS0246: The type or namespace name 'Moq' could not be found\n" +
+                "Build FAILED.\n");
+            Check("evidence: first compiler errors extracted and deduped",
+                errLines.Count == 1 && errLines[0].Contains("CS0246") &&
+                errLines[0].Contains("Moq"));
         }
         finally
         {

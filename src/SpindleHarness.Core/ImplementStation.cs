@@ -280,6 +280,19 @@ public static class ImplementStation
                     errors.Add($"compilation coverage refused: {owner.Value.Csproj} " +
                                $"excludes {norm} (Compile Remove / default items " +
                                "off); the file would never compile");
+                // BCL-only scope: tests belong to test-generation, and
+                // external packages the owner does not reference cannot
+                // compile. Both named pre-write with specific repair
+                // feedback instead of a burned build iteration.
+                if (ImplementGuards.IsTestFileName(norm) &&
+                    (owner is null || !ImplementGuards.IsTestProject(sandbox, owner.Value.Csproj)))
+                    errors.Add($"test file refused in implement: {norm} — tests " +
+                               "are the test-generation station's job; remove " +
+                               "the test file and implement the component only, " +
+                               "BCL only (acceptance checks stay Manual until " +
+                               "test-generation creates real tests)");
+                errors.AddRange(ImplementGuards.ExternalPackageViolations(
+                    f, sandbox, owner));
             }
         }
         return errors;
@@ -338,13 +351,19 @@ public static class ImplementStation
         "existing project under src/<ExistingProject>/, under its directory. " +
         "Never write under lab/, docs/diagrams, golden/fixture paths, or " +
         "eval-results files. No TODO/placeholder/stub code: implement the " +
-        "behavior fully. Do not overwrite " +
-        "existing test files; new test files are welcome. Prefer the smallest change that satisfies the spec. " +
+        "behavior fully. Do not overwrite existing test files, and do " +
+        "NOT create test files (*Test.cs/*Tests.cs) at all: tests belong " +
+        "to the test-generation station; implement the component only. " +
+        "BCL ONLY: using directives must be System.* or namespaces the " +
+        "existing project already declares/references — no Moq, Xunit, " +
+        "NUnit, Newtonsoft or any external package; you cannot add " +
+        "packages and unreferenced usings are refused pre-write. " +
+        "Prefer the smallest change that satisfies the spec. " +
         "If the component named in the spec does not exist in the repo file " +
-        "list, create it as a new component plus a plain-assert self-check " +
-        "file that compiles in the existing project, and label that an " +
-        "assumption. Code must compile with implicit usings and nullable " +
-        "enabled; no new package dependencies.";
+        "list, create it as ONE new component file that compiles in the " +
+        "existing project, and label that an assumption; acceptance " +
+        "checks stay Manual until test-generation. Code must compile " +
+        "with implicit usings and nullable enabled.";
 
     public static async Task<ImplementResult> RunAsync(
         string workspace, string ticketId, IModelGateway? gateway,
@@ -541,6 +560,10 @@ public static class ImplementStation
                                  "\nFix every item and resubmit the full proposal as JSON only, preferably one small file.";
                 result.Evidence.Add($"iteration {iter}: validation rejected " +
                                     $"({errors.Count} error(s)); nothing written");
+                // Error messages, not counts only: the operator (and the
+                // next repair) must see exactly what was refused.
+                foreach (var error in errors)
+                    result.Evidence.Add($"iteration {iter} validation error: {error}");
                 continue;
             }
 
@@ -554,6 +577,12 @@ public static class ImplementStation
                 $"[{string.Join(", ", builtProjects)}]" +
                 (testOk is null ? "; no test project found"
                  : $" ; tests {(testOk.Value ? "PASS" : "FAIL")}"));
+            if (!ok || testOk == false)
+                // First compiler/test errors in evidence, not a bare FAIL:
+                // a Moq/Xunit reference failure must be diagnosable from
+                // the CLI output alone.
+                foreach (var line in FirstErrorLines(output))
+                    result.Evidence.Add($"iteration {iter} build error: {line}");
             if (ok && testOk != false) break;
             repairFeedback =
                 "the sandbox build/test failed. Compiler/test output (tail):\n" +
@@ -902,7 +931,9 @@ public static class ImplementStation
                           $"Budgets: <={MaxFiles} files, <={MaxFileChars} chars/file, " +
                           $"<={MaxTotalChars} chars total, under 150 lines/file. " +
                           "Create ONE NEW small component file; do not rewrite " +
-                          "existing large or core infrastructure files.");
+                          "existing large or core infrastructure files. " +
+                          "Component only, BCL only (System.* usings): no test " +
+                          "files, no Moq/Xunit/external packages.");
         return Truncate(sb.ToString(), MaxPromptChars);
     }
 
@@ -1220,6 +1251,26 @@ public static class ImplementStation
         }
         while (x < n) yield return ('-', oldLines[x++]);
         while (y < m) yield return ('+', newLines[y++]);
+    }
+
+    /// First compiler/test error lines from dotnet output, deduped and
+    /// capped — evidence shows the actual failure (e.g. CS0246 Moq not
+    /// found), not just build FAIL.
+    public static List<string> FirstErrorLines(string output, int max = 8)
+    {
+        var lines = output.Replace("\r\n", "\n").Split('\n')
+            .Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var errors = lines.Where(l =>
+                l.Contains(": error", StringComparison.OrdinalIgnoreCase) ||
+                l.Contains("error CS", StringComparison.OrdinalIgnoreCase) ||
+                l.Contains("error MSB", StringComparison.OrdinalIgnoreCase) ||
+                l.StartsWith("Failed ", StringComparison.OrdinalIgnoreCase) ||
+                l.Contains("FAIL]", StringComparison.OrdinalIgnoreCase))
+            .Select(l => SanitizeForEvidence(Truncate(l, 300)))
+            .Distinct().Take(max).ToList();
+        if (errors.Count > 0) return errors;
+        return lines.TakeLast(3)
+            .Select(l => SanitizeForEvidence(Truncate(l, 300))).ToList();
     }
 
     private static string Truncate(string text, int max) =>
