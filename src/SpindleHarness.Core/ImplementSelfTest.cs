@@ -168,7 +168,7 @@ public static class ImplementSelfTest
                 .GetAwaiter().GetResult();
             var after1 = store1.Load(t1.Id)!;
             Check("implement: build green, station Completed, next advances",
-                r1.Status == "completed" && r1.BuildPassed &&
+                r1.Status.StartsWith("completed") && r1.BuildPassed &&
                 after1.Station("implement")!.State == StationState.Completed &&
                 r1.NextStation == "build-break-repair");
             Check("sandbox only: working tree has no RetryHelper.cs, sandbox does",
@@ -181,7 +181,8 @@ public static class ImplementSelfTest
                 r1.ChangedFilesHash.Length == 64 && r1.Insertions > 0 &&
                 File.ReadAllText(Path.Combine(ws1, r1.PatchRef))
                     .Contains("@@ -0,0 +1,"));
-            Check("acceptance checks Manual without test project (no overclaim)",
+            Check("completed-manual-checks labelled, checks Manual (no overclaim)",
+                r1.Status == "completed-manual-checks" && r1.ManualChecks.Count == 2 &&
                 after1.AcceptanceChecks.All(c => c.Status == AcceptanceStatus.Manual));
 
             // Idempotent: already-completed, zero extra model calls.
@@ -215,7 +216,7 @@ public static class ImplementSelfTest
                 "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Check("jail: escape rejected unwritten, repair iteration completes",
-                r3.Status == "completed" && r3.Iterations == 2 &&
+                r3.Status.StartsWith("completed") && r3.Iterations == 2 &&
                 !File.Exists(Path.Combine(Path.GetDirectoryName(ws3)!, "evil.cs")));
 
             // Build fail -> compiler feedback -> repaired patch green.
@@ -227,7 +228,7 @@ public static class ImplementSelfTest
                 "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Check("repair loop: broken build repaired within budget",
-                r4.Status == "completed" && r4.Iterations == 2 && r4.BuildPassed);
+                r4.Status.StartsWith("completed") && r4.Iterations == 2 && r4.BuildPassed);
 
             // Persistent build failure checkpoints Failed, resumable.
             var ws5 = MakeWorkspace(out var store5, out var t5); roots.Add(ws5);
@@ -257,7 +258,7 @@ public static class ImplementSelfTest
                 "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Check("reconcile: file dropped in repair iteration removed from sandbox+patch",
-                r7.Status == "completed" &&
+                r7.Status.StartsWith("completed") &&
                 !File.Exists(Path.Combine(ws7, r7.SandboxRef, "BrokenHelper.cs")) &&
                 !r7.ChangedFiles.Contains("BrokenHelper.cs"));
 
@@ -273,7 +274,7 @@ public static class ImplementSelfTest
                 "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Check("fresh sandbox: re-run after failure starts pristine, patch vs baseline",
-                failFirst.Status == "failed" && rerun.Status == "completed" &&
+                failFirst.Status == "failed" && rerun.Status.StartsWith("completed") &&
                 !File.Exists(Path.Combine(ws8, rerun.SandboxRef, "BrokenHelper.cs")) &&
                 rerun.ChangedFiles.SequenceEqual(new[] { "RetryHelper.cs" }));
 
@@ -286,7 +287,7 @@ public static class ImplementSelfTest
                 "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
                 .GetAwaiter().GetResult();
             Check("verifier: overwriting existing test file refused, repair completes",
-                r9.Status == "completed" && r9.Iterations == 2 &&
+                r9.Status.StartsWith("completed") && r9.Iterations == 2 &&
                 File.ReadAllText(Path.Combine(ws9, r9.SandboxRef, "RetryHelperTests.cs"))
                     .Contains("RetryHelperTests"));
 
@@ -308,6 +309,90 @@ public static class ImplementSelfTest
             Check("verifier: .cs outside any existing project refused (no vacuous green)",
                 ImplementStation.ValidateAgainstSandbox(orphan, bareSandbox)
                     .Any(e => e.Contains("never compile")));
+
+            // 2027-01-01 gate regression: golden-task overwrite refused.
+            var ws10 = MakeWorkspace(out _, out var t10); roots.Add(ws10);
+            var goldenDir = Path.Combine(ws10, "lab", "phase0", "golden-tasks",
+                "task-001-missing-semicolon-v1");
+            Directory.CreateDirectory(goldenDir);
+            File.WriteAllText(Path.Combine(goldenDir, "Golden.csproj"), Csproj);
+            File.WriteAllText(Path.Combine(goldenDir, "Program.cs"),
+                "public static class GoldenTask { public const string Name = \"Task 1\"; }\n");
+            var goldenThenGood = new FakeGateway(
+                Proposal("lab/phase0/golden-tasks/task-001-missing-semicolon-v1/Program.cs",
+                    "public class PaymentClient { private bool IsTransientError() " +
+                    "{ return false; // Placeholder } }"),
+                Proposal("RetryHelper.cs", GoodCode));
+            var r10 = ImplementStation.RunAsync(ws10, t10.Id, goldenThenGood,
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("scope: lab golden-task overwrite refused, repair completes",
+                r10.Status.StartsWith("completed") && r10.Iterations == 2 &&
+                File.ReadAllText(Path.Combine(ws10, r10.SandboxRef,
+                    "lab/phase0/golden-tasks/task-001-missing-semicolon-v1/Program.cs"))
+                    .Contains("Task 1"));
+
+            // Placeholder/stub code refused even at a valid path.
+            var ws11 = MakeWorkspace(out _, out var t11); roots.Add(ws11);
+            var stubThenGood = new FakeGateway(
+                Proposal("RetryHelper.cs",
+                    "namespace Demo; public static class RetryHelper { " +
+                    "public static bool IsTransient(int s) { return false; // Placeholder } }"),
+                Proposal("RetryHelper.cs", GoodCode));
+            var r11 = ImplementStation.RunAsync(ws11, t11.Id, stubThenGood,
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("placeholder: stub return refused, repair completes",
+                r11.Status.StartsWith("completed") && r11.Iterations == 2);
+
+            // Compilation coverage: Compile Remove exclusion refused.
+            var exclSandbox = Path.Combine(Path.GetTempPath(),
+                "spindle-excl-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(Path.Combine(exclSandbox, "src", "App"));
+            File.WriteAllText(Path.Combine(exclSandbox, "src", "App", "App.csproj"),
+                Csproj.Replace("</Project>",
+                    "<ItemGroup><Compile Remove=\"RetryHelper.cs\" /></ItemGroup></Project>"));
+            roots.Add(exclSandbox);
+            var exclProposal = new ImplementProposal
+            {
+                Summary = "excluded file proposal",
+                Files = [new ImplementFile
+                {
+                    Path = "src/App/RetryHelper.cs", Content = GoodCode,
+                    Rationale = "x", AcceptanceCheckIds = ["ac-1"],
+                }],
+            };
+            Check("coverage: Compile-Remove-excluded .cs refused (never compiles)",
+                ImplementStation.ValidateAgainstSandbox(exclProposal, exclSandbox)
+                    .Any(e => e.Contains("compilation coverage")));
+
+            // src/<ExistingProject>/ code builds that project specifically.
+            var ws12 = MakeWorkspace(out _, out var t12); roots.Add(ws12);
+            var appDir = Path.Combine(ws12, "src", "App");
+            Directory.CreateDirectory(appDir);
+            File.WriteAllText(Path.Combine(appDir, "App.csproj"),
+                Csproj.Replace("<OutputType>Exe</OutputType>", ""));
+            var r12 = ImplementStation.RunAsync(ws12, t12.Id,
+                new FakeGateway(Proposal("src/App/RetryHelper.cs", GoodCode)),
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("coverage: src project file builds owning project specifically",
+                r12.Status.StartsWith("completed") &&
+                r12.BuiltProjects.Contains("src/App/App.csproj"));
+
+            // Force rerun supersedes completion, invalidates downstream.
+            var store12 = new TicketStore(ws12);
+            store12.Checkpoint(t12.Id, "build-break-repair",
+                StationState.Completed, ["downstream credit"]);
+            var r12b = ImplementStation.RunAsync(ws12, t12.Id,
+                new FakeGateway(Proposal("src/App/RetryHelper.cs", GoodCode)),
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None,
+                force: true).GetAwaiter().GetResult();
+            var afterForce = store12.Load(t12.Id)!;
+            Check("force: rerun supersedes, downstream invalidated to Pending",
+                r12b.Status.StartsWith("completed") &&
+                afterForce.Station("build-break-repair")!.State == StationState.Pending &&
+                afterForce.Station("implement")!.State == StationState.Completed);
         }
         finally
         {
@@ -374,7 +459,7 @@ public static class ImplementSelfTest
                 store.Checkpoint(ticket.Id, "spec", StationState.Completed, ["eval approved"]);
                 var r = await ImplementStation.RunAsync(ws, ticket.Id, gateway,
                     modelName, dryRun: false, maxIters: 3, ct);
-                var green = r.Status == "completed";
+                var green = r.Status.StartsWith("completed");
                 if (green && r.Iterations == 1) firstPass++;
                 if (green) afterRepair++;
                 Console.WriteLine($"{item.Id}  {(green ? "green" : "FAILED")} " +

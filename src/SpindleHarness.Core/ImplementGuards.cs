@@ -1,0 +1,169 @@
+using System.Text.RegularExpressions;
+
+namespace SpindleHarness.Core;
+
+// Implement verifier guards added after the 2027-01-01 gate run exposed
+// vacuous-green holes: the model overwrote a lab golden task
+// (lab/phase0/golden-tasks/task-001.../Program.cs) with a PaymentClient
+// containing invalid catch/else syntax and an IsTransientError placeholder
+// returning false, and the station completed because the changed file was
+// not part of any project the verifier built. These guards are
+// deterministic and run pre-write, feeding repair feedback:
+//   - scope: lab/**, docs/diagrams, eval-results, golden/fixture paths are
+//     never implementation targets unless the ticket explicitly names them;
+//   - compilation coverage: every changed .cs must be owned by a project
+//     under src/ (or a root project) that actually includes the file, and
+//     the verifier builds that owning project specifically;
+//   - placeholder: TODO/FIXME/placeholder/NotImplemented/stub returns are
+//     refused when acceptance checks require real behavior.
+public static class ImplementGuards
+{
+    public static string? ScopeViolation(string path, TicketWorkOrder? ticket)
+    {
+        var norm = path.Trim().Replace('\\', '/');
+        var segments = norm.Split('/');
+        var lower = segments.Select(x => x.ToLowerInvariant()).ToArray();
+        var file = lower[^1];
+        string? why = null;
+        if (lower[0] == "lab")
+            why = "lab/ eval+golden fixtures are not implementation targets";
+        else if (lower.Length >= 2 && lower[0] == "docs" && lower[1] == "diagrams")
+            why = "docs/diagrams generated assets are not implementation targets";
+        else if (file.Contains("eval-results"))
+            why = "eval result artifacts are not implementation targets";
+        else if (lower.Any(x => x is "golden" or "golden-tasks" or "fixtures"
+                                     or "fixture" or "testdata"))
+            why = "golden/fixture paths are not implementation targets";
+        if (why is null) return null;
+        if (ticket is not null && TicketExplicitlyTargets(ticket, norm)) return null;
+        return $"scope refused: {why}: {norm} " +
+               "(put new code under src/<ExistingProject>/; the ticket must " +
+               "explicitly name this path to override)";
+    }
+
+    public static bool TicketExplicitlyTargets(TicketWorkOrder ticket, string norm)
+    {
+        var text = string.Join("\n", new[] { ticket.Goal }
+            .Concat(ticket.Constraints).Concat(ticket.PolicyScope)
+            .Concat(ticket.AcceptanceChecks.Select(c => c.Description)))
+            .Replace('\\', '/');
+        return text.Contains(norm, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static readonly (Regex Pattern, string Label)[] PlaceholderPatterns =
+    [
+        (new Regex(@"\bTODO\b", RegexOptions.IgnoreCase), "TODO"),
+        (new Regex(@"\bFIXME\b", RegexOptions.IgnoreCase), "FIXME"),
+        (new Regex(@"\bplaceholder\b", RegexOptions.IgnoreCase), "placeholder"),
+        (new Regex(@"NotImplementedException"), "NotImplementedException"),
+        (new Regex(@"not implemented", RegexOptions.IgnoreCase), "not implemented"),
+        (new Regex(@"return\s+(false|default|null|0)\s*;\s*//"),
+            "stub return with comment"),
+    ];
+
+    public static List<string> PlaceholderViolations(ImplementFile f)
+    {
+        var errors = new List<string>();
+        if (!f.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            return errors;
+        foreach (var (pattern, label) in PlaceholderPatterns)
+            if (pattern.IsMatch(f.Content ?? ""))
+                errors.Add($"placeholder/stub refused ({label}) in {f.Path.Trim()}: " +
+                           "implement the behavior the acceptance checks require");
+        return errors;
+    }
+
+    /// Nearest ancestor directory containing a .csproj — the project SDK
+    /// globbing assigns this file to, and the target the verifier builds.
+    public static (string Dir, string Csproj)? OwningProject(
+        string sandbox, string[] segments)
+    {
+        for (var depth = segments.Length - 1; depth >= 0; depth--)
+        {
+            var dirRel = depth == 0 ? "" : string.Join("/", segments[..depth]);
+            var dir = depth == 0 ? sandbox : Path.Combine(sandbox, dirRel);
+            if (!Directory.Exists(dir)) continue;
+            var csproj = Directory.EnumerateFiles(dir, "*.csproj")
+                .OrderBy(x => x).FirstOrDefault();
+            if (csproj is not null)
+                return (dirRel, (dirRel.Length == 0 ? "" : dirRel + "/") +
+                                 Path.GetFileName(csproj));
+        }
+        return null;
+    }
+
+    public static bool ProjectDirInScope(string dirRel,
+        TicketWorkOrder? ticket, string norm)
+    {
+        if (dirRel.Length == 0) return true; // root project (eval/temp repos)
+        if (dirRel.Equals("src", StringComparison.OrdinalIgnoreCase) ||
+            dirRel.StartsWith("src/", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return ticket is not null && TicketExplicitlyTargets(ticket, norm);
+    }
+
+    /// Does the owning project actually compile this file? Compile Remove
+    /// entries and EnableDefaultCompileItems=false can silently exclude it.
+    public static bool ProjectIncludesFile(string sandbox,
+        (string Dir, string Csproj) owner, string[] segments)
+    {
+        var csprojPath = Path.Combine(sandbox, owner.Csproj);
+        if (!File.Exists(csprojPath)) return false;
+        var text = File.ReadAllText(csprojPath);
+        var file = segments[^1];
+        var relToProject = owner.Dir.Length == 0
+            ? string.Join("/", segments)
+            : string.Join("/", segments[(owner.Dir.Split('/').Length)..]);
+        foreach (Match m in Regex.Matches(text,
+                     @"<Compile\s+Remove\s*=\s*""([^""]+)""",
+                     RegexOptions.IgnoreCase))
+        {
+            var remove = m.Groups[1].Value.Replace('\\', '/');
+            if (remove.Equals(relToProject, StringComparison.OrdinalIgnoreCase) ||
+                remove.Equals(file, StringComparison.OrdinalIgnoreCase) ||
+                (remove.EndsWith("/**/*.cs", StringComparison.OrdinalIgnoreCase) &&
+                 relToProject.StartsWith(remove[..^7],
+                     StringComparison.OrdinalIgnoreCase)))
+                return false;
+        }
+        if (Regex.IsMatch(text,
+                @"<EnableDefaultCompileItems>\s*false\s*</EnableDefaultCompileItems>",
+                RegexOptions.IgnoreCase))
+        {
+            return Regex.Matches(text,
+                    @"<Compile\s+Include\s*=\s*""([^""]+)""",
+                    RegexOptions.IgnoreCase)
+                .Any(m => m.Groups[1].Value.Replace('\\', '/')
+                    .Equals(relToProject, StringComparison.OrdinalIgnoreCase));
+        }
+        return true;
+    }
+
+    /// Existing in-scope projects, for the model prompt: new code goes
+    /// under one of these directories, nowhere else.
+    public static List<string> ListInScopeProjects(string root)
+    {
+        if (!Directory.Exists(root)) return new();
+        return Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Where(p => !p.Split('/').Any(s => s is "bin" or "obj" or ".spindle"))
+            .Where(p =>
+            {
+                var dir = p.Contains('/') ? p[..p.LastIndexOf('/')] : "";
+                return ProjectDirInScope(dir, null, p);
+            })
+            .OrderBy(p => p).ToList();
+    }
+
+    /// Repo-context noise filter: golden/eval fixtures taught the model to
+    /// write into lab/; they are not context for implementation.
+    public static bool IsContextNoise(string relPath)
+    {
+        var lower = relPath.ToLowerInvariant().Split('/');
+        return lower[0] == "lab" ||
+               (lower.Length >= 2 && lower[0] == "docs" && lower[1] == "diagrams") ||
+               lower[^1].Contains("eval-results") ||
+               lower.Any(x => x is "golden" or "golden-tasks" or "fixtures"
+                                  or "fixture" or "testdata");
+    }
+}

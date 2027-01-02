@@ -86,3 +86,45 @@ implement**, same engine as the CLI, diff summary in the output panel.
 
 Catalog gate: checks pass, diff within declared scope. The golden set is
 the first measure, not the gate itself.
+
+## Verifier fix (2027-01-01 gate finding)
+
+The first gate run completed vacuously: the model overwrote
+`lab/phase0/golden-tasks/task-001.../Program.cs` with a PaymentClient
+containing invalid syntax and a placeholder `IsTransientError`, and the
+build stayed green because that file belongs to no project the verifier
+built. Guards added (`ImplementGuards.cs`), all pre-write with repair
+feedback:
+
+- **Scope**: `lab/**`, `docs/diagrams`, `eval-results*`, golden/fixture
+  paths refused unless the ticket explicitly names the path. New code
+  goes under `src/<ExistingProject>/`.
+- **Compilation coverage**: every changed `.cs` must be owned by a
+  project under `src/` (or a root project) that actually includes it
+  (Compile Remove / default-items-off checked), and the verifier builds
+  each owning project specifically.
+- **Placeholder**: TODO/FIXME/placeholder/NotImplemented/stub returns
+  refused.
+- **Honest completion**: build-green without test evidence is
+  `completed-manual-checks`; checks stay Manual for test-generation.
+- **Repo context**: lab/golden excluded, `src/` first, in-scope project
+  list given to the model.
+- **`--force` rerun**: supersedes a completed implement, invalidates
+  downstream stations to Pending, resets acceptance checks.
+
+Gate rerun on the same ticket:
+
+```powershell
+git pull
+dotnet build src\SpindleHarness.Cli\SpindleHarness.Cli.csproj
+dotnet run --project src\SpindleHarness.Cli -- implement selftest
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e --dry-run --force
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e --force
+Get-Content .spindle\patches\ticket-20261231062343-5f082e.patch
+git status
+```
+
+Expected: self-test `ALL PASS (22/22)`; force rerun invalidates
+downstream, patch touches only `src/<ExistingProject>/` files, build
+evidence names the owning project, status `completed-manual-checks`
+(no test project yet), working tree untouched.

@@ -35,7 +35,7 @@ if (argsList.Count < 1 || argsList[0] is not ("implement" or "spec" or "triage" 
     Console.WriteLine("       spindle ticket spec-approve <workspace-root> <ticket-id> --confirm <spec-hash-prefix>");
     Console.WriteLine("       spindle ticket spec-sendback <workspace-root> <ticket-id> --reason \"<reason>\"");
     Console.WriteLine("       spindle spec selftest | spindle spec eval [workspace-root] [--model <name>] [--no-model]");
-    Console.WriteLine("       spindle ticket implement <workspace-root> <ticket-id> [--model spindle-qwen3-4b] [--dry-run] [--no-model] [--max-iters 3] [--json]");
+    Console.WriteLine("       spindle ticket implement <workspace-root> <ticket-id> [--model spindle-qwen3-4b] [--dry-run] [--no-model] [--max-iters 3] [--force] [--json]");
     Console.WriteLine("       spindle implement selftest | spindle implement eval [workspace-root] [--model <name>] [--no-model]");
     return 2;
 }
@@ -591,7 +591,8 @@ if (argsList[0] == "ticket")
             {
                 var r = await ImplementStation.RunAsync(workspace, argsList[3], gw, model,
                     dryRun: argsList.Contains("--dry-run"),
-                    maxIters: maxIters, CancellationToken.None);
+                    maxIters: maxIters, CancellationToken.None,
+                    force: argsList.Contains("--force"));
                 Emit(r,
                     $"Implement {r.TicketId}: {r.Status} via {r.Model} " +
                     $"(spec hash {r.SpecHash[..12]}, branch {r.Branch})\n" +
@@ -600,12 +601,12 @@ if (argsList[0] == "ticket")
                         ? $"\nDiff: {r.ChangedFiles.Count} file(s) +{r.Insertions}/-{r.Deletions} " +
                           $"[{string.Join(", ", r.ChangedFiles)}] patch={r.PatchRef} sandbox={r.SandboxRef}"
                         : "") +
-                    (r.Status == "completed"
+                    (r.Status is "completed" or "completed-manual-checks"
                         ? $"\nApplied in sandbox only (working tree untouched): implement Completed, next={r.NextStation ?? "done"}, packet={r.HandoffPacketRef}"
                         : r.Status == "dry-run-plan"
                             ? "\nDry run: plan only, nothing written."
                             : $"\nNot completed ({r.Status}); sandbox kept for inspection, resumable."));
-                return r.Status is "completed" or "dry-run-plan" or "already-completed" ? 0 : 1;
+                return r.Status is "completed" or "completed-manual-checks" or "dry-run-plan" or "already-completed" ? 0 : 1;
             }
             catch (InvalidOperationException ex)
             {

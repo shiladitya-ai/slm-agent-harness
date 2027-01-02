@@ -55,7 +55,9 @@ public sealed class ImplementProposal
 public sealed class ImplementResult
 {
     public string TicketId { get; set; } = "";
-    public string Status { get; set; } = ""; // completed|failed|dry-run-plan|already-completed|scaffold-only
+    public string Status { get; set; } = ""; // completed|completed-manual-checks|failed|dry-run-plan|already-completed|scaffold-only
+    public List<string> BuiltProjects { get; set; } = new();
+    public List<string> ManualChecks { get; set; } = new();
     public string SpecHash { get; set; } = "";
     public string SandboxRef { get; set; } = "";
     public string SandboxMode { get; set; } = ""; // git-worktree|copy|none(dry-run)
@@ -159,6 +161,9 @@ public static class ImplementStation
         {
             var jail = JailViolation(f.Path);
             if (jail is not null) { errors.Add(jail); continue; }
+            var scope = ImplementGuards.ScopeViolation(f.Path, ticket);
+            if (scope is not null) errors.Add(scope);
+            errors.AddRange(ImplementGuards.PlaceholderViolations(f));
             var norm = f.Path.Trim().Replace('\\', '/');
             if (!seen.Add(norm)) errors.Add($"duplicate file path: {norm}");
             var bytes = Encoding.UTF8.GetByteCount(f.Content ?? "");
@@ -201,7 +206,7 @@ public static class ImplementStation
     /// - no existing path component may be a symlink/junction, else the
     ///   lexical jail is bypassed and writes escape the sandbox.
     public static List<string> ValidateAgainstSandbox(
-        ImplementProposal proposal, string sandbox)
+        ImplementProposal proposal, string sandbox, TicketWorkOrder? ticket = null)
     {
         var errors = new List<string>();
         foreach (var f in proposal.Files)
@@ -220,13 +225,32 @@ public static class ImplementStation
                     break;
                 }
             }
+            var scope = ImplementGuards.ScopeViolation(norm, ticket);
+            if (scope is not null) errors.Add(scope);
             var target = Path.Combine(sandbox, norm);
             if (File.Exists(target) && IsTestLike(norm))
                 errors.Add($"overwriting existing test file refused: {norm}");
-            if (norm.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) &&
-                !HasProjectAncestor(sandbox, segments))
-                errors.Add($"code file outside any existing project would " +
-                           $"never compile (vacuous build): {norm}");
+            if (norm.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            {
+                // Compilation coverage (2027-01-01 gate): the owning
+                // project is what the verifier builds. No owner, an owner
+                // outside src/ (lab golden tasks carry their own projects
+                // the main build never touches), or an owner excluding
+                // the file all make a green build vacuous: reject pre-write.
+                var owner = ImplementGuards.OwningProject(sandbox, segments);
+                if (owner is null)
+                    errors.Add($"code file outside any existing project would " +
+                               $"never compile (vacuous build): {norm}; " +
+                               "put it under src/<ExistingProject>/");
+                else if (!ImplementGuards.ProjectDirInScope(owner.Value.Dir, ticket, norm))
+                    errors.Add($"compilation coverage refused: {norm} belongs to " +
+                               $"{owner.Value.Csproj}, outside src/; put new code " +
+                               "under src/<ExistingProject>/");
+                else if (!ImplementGuards.ProjectIncludesFile(sandbox, owner.Value, segments))
+                    errors.Add($"compilation coverage refused: {owner.Value.Csproj} " +
+                               $"excludes {norm} (Compile Remove / default items " +
+                               "off); the file would never compile");
+            }
         }
         return errors;
     }
@@ -239,21 +263,6 @@ public static class ImplementStation
                                  s.Equals("tests", StringComparison.OrdinalIgnoreCase)) ||
                file.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
                file.Contains("SelfTest", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool HasProjectAncestor(string sandbox, string[] segments)
-    {
-        // Ancestor directories of the file, sandbox root included. A .csproj
-        // in any of them glob-includes the file (default SDK items).
-        for (var depth = segments.Length - 1; depth >= 0; depth--)
-        {
-            var dir = depth == 0 ? sandbox
-                : Path.Combine(sandbox, string.Join("/", segments[..depth]));
-            if (Directory.Exists(dir) &&
-                Directory.EnumerateFiles(dir, "*.csproj").Any())
-                return true;
-        }
-        return false;
     }
 
     private static readonly JsonElement Schema = JsonDocument.Parse("""
@@ -281,7 +290,10 @@ public static class ImplementStation
         "Never touch .spindle, .git, .github/workflows, secret files, or " +
         "build output. Build/CI definition files (.csproj, .props, " +
         ".targets, YAML) are refused: code must compile inside an " +
-        "existing project, under its directory. Do not overwrite " +
+        "existing project under src/<ExistingProject>/, under its directory. " +
+        "Never write under lab/, docs/diagrams, golden/fixture paths, or " +
+        "eval-results files. No TODO/placeholder/stub code: implement the " +
+        "behavior fully. Do not overwrite " +
         "existing test files; new test files are welcome. Prefer the smallest change that satisfies the spec. " +
         "If the component named in the spec does not exist in the repo file " +
         "list, create it as a new component plus a plain-assert self-check " +
@@ -291,7 +303,8 @@ public static class ImplementStation
 
     public static async Task<ImplementResult> RunAsync(
         string workspace, string ticketId, IModelGateway? gateway,
-        string modelName, bool dryRun, int maxIters, CancellationToken ct)
+        string modelName, bool dryRun, int maxIters, CancellationToken ct,
+        bool force = false)
     {
         var started = Stopwatch.StartNew();
         maxIters = Math.Clamp(maxIters, 1, 5);
@@ -312,6 +325,48 @@ public static class ImplementStation
             Model = gateway is null ? "rule-scaffold" : modelName,
             UsedFallback = gateway is null,
         };
+
+        if (entry.State == StationState.Completed && force && !dryRun)
+        {
+            // Force rerun (e.g. verifier holes fixed after a vacuous
+            // completion): downstream stations built on the old patch are
+            // invalidated back to Pending, acceptance checks reset, and
+            // the rerun is recorded. Nothing downstream keeps credit for
+            // a superseded implementation.
+            var invalidated = new List<string>();
+            var pastImplement = false;
+            foreach (var st in ticket.StationPlan)
+            {
+                if (st.Station == "implement") { pastImplement = true; continue; }
+                if (!pastImplement) continue;
+                if (st.State is StationState.Completed or StationState.SkippedVerified
+                        or StationState.Running or StationState.Failed)
+                {
+                    st.State = StationState.Pending;
+                    st.HandoffPacketRef = null;
+                    st.SkipJustification = null;
+                    st.Evidence.Add("invalidated by implement --force rerun");
+                    invalidated.Add(st.Station);
+                }
+            }
+            foreach (var check in ticket.AcceptanceChecks)
+            {
+                check.Status = AcceptanceStatus.Pending;
+                check.Evidence = null;
+            }
+            ticket.RecordDecision("human",
+                "implement --force rerun",
+                "supersede prior implementation; downstream invalidated: " +
+                (invalidated.Count == 0 ? "none" : string.Join(", ", invalidated)));
+            entry.State = StationState.Pending;
+            entry.HandoffPacketRef = null;
+            store.Save(ticket);
+            result.Evidence.Add("force rerun: prior implement completion superseded; " +
+                "downstream invalidated [" +
+                (invalidated.Count == 0 ? "none" : string.Join(", ", invalidated)) +
+                "]; acceptance checks reset to Pending");
+            entry = ticket.Station("implement")!;
+        }
 
         if (entry.State == StationState.Completed)
         {
@@ -339,7 +394,11 @@ public static class ImplementStation
                 $"plan: model {(gateway is null ? "none (scaffold only, cannot complete)" : modelName)} proposes <= {MaxFiles} jailed files, <={MaxTotalBytes / 1024}KB total",
                 $"plan: deterministic dotnet build (+test if test project) in sandbox; repair loop max {maxIters} iterations",
                 $"plan: patch -> {PatchRefFor(ticketId)}; checks: {string.Join(", ", ticket.AcceptanceChecks.Select(c => c.Id))}",
-                $"repo context: {repoFiles.Count} source files visible to the model",
+                $"repo context: {repoFiles.Count} source files visible to the model (lab/golden excluded)",
+                $"in-scope projects for new code: {string.Join(", ", ImplementGuards.ListInScopeProjects(workspace))}",
+                force && entry.State == StationState.Completed
+                    ? "plan: --force will supersede the completed implement and invalidate downstream stations"
+                    : "plan: scope/compilation-coverage/placeholder guards run pre-write",
             ]);
             return result;
         }
@@ -403,7 +462,7 @@ public static class ImplementStation
             if (parsed is null) { repairFeedback = "previous output was empty"; continue; }
             proposal = parsed;
             var errors = Validate(proposal, ticket);
-            errors.AddRange(ValidateAgainstSandbox(proposal, sandbox));
+            errors.AddRange(ValidateAgainstSandbox(proposal, sandbox, ticket));
             result.ValidationErrors = errors;
             if (errors.Count > 0)
             {
@@ -416,11 +475,13 @@ public static class ImplementStation
             }
 
             ApplyProposal(sandbox, proposal, originals);
-            var (ok, output, testOk) = await BuildAndTestAsync(sandbox, ct);
+            var (ok, output, testOk, builtProjects) = await BuildAndTestAsync(sandbox, proposal, ct);
+            result.BuiltProjects = builtProjects;
             buildOutput = output;
             buildPassed = ok;
             testsPassed = testOk;
-            result.Evidence.Add($"iteration {iter}: build {(ok ? "PASS" : "FAIL")}" +
+            result.Evidence.Add($"iteration {iter}: build {(ok ? "PASS" : "FAIL")} " +
+                $"[{string.Join(", ", builtProjects)}]" +
                 (testOk is null ? "; no test project found"
                  : $"; tests {(testOk.Value ? "PASS" : "FAIL")}"));
             if (ok && testOk != false) break;
@@ -507,6 +568,9 @@ public static class ImplementStation
                             EvidenceRef = testsPassed is null
                                 ? "no test project; acceptance checks Manual pending test-generation"
                                 : "dotnet test green in sandbox" },
+                    new() { Name = "compilation-coverage", Passed = true,
+                            EvidenceRef = "changed .cs owned by built project(s): " +
+                                          string.Join(", ", result.BuiltProjects) },
                     new() { Name = "path-jail", Passed = true,
                             EvidenceRef = $"{result.ChangedFiles.Count} changed file(s) inside sandbox; working tree untouched" },
                     new() { Name = "spec-hash", Passed = true,
@@ -523,7 +587,19 @@ public static class ImplementStation
             File.WriteAllText(packetPath,
                 JsonSerializer.Serialize(packet, TicketStore.JsonOptions));
 
-            result.Status = "completed";
+            result.ManualChecks = ticket.AcceptanceChecks
+                .Where(c => c.Status == AcceptanceStatus.Manual)
+                .Select(c => c.Id).ToList();
+            // Honest completion: build-green with no test evidence is
+            // completed-manual-checks, never plain completed. The checks
+            // stay Manual and test-generation must create real tests;
+            // scope/placeholder/coverage failures already blocked above.
+            result.Status = result.ManualChecks.Count > 0
+                ? "completed-manual-checks" : "completed";
+            if (result.ManualChecks.Count > 0)
+                result.Evidence.Add("acceptance checks Manual (no test evidence): " +
+                    string.Join(", ", result.ManualChecks) +
+                    "; test-generation must create tests before verify can pass them");
             var updated = store.Checkpoint(ticketId, "implement",
                 StationState.Completed, result.Evidence, budget,
                 handoffPacketRef: PacketRefFor(ticketId));
@@ -584,7 +660,9 @@ public static class ImplementStation
             .Select(f => Path.GetRelativePath(workspace, f).Replace('\\', '/'))
             .Where(p => !p.Split('/').Any(s => skip.Contains(s)))
             .Where(p => RepoContextExtensions.Contains(Path.GetExtension(p).ToLowerInvariant()))
-            .OrderBy(p => p).Take(200).ToList();
+            .Where(p => !ImplementGuards.IsContextNoise(p))
+            .OrderBy(p => p.StartsWith("src/", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(p => p).Take(200).ToList();
     }
 
     private static string PrepareSandbox(string workspace, string sandbox)
@@ -715,6 +793,9 @@ public static class ImplementStation
         if (ticket.Constraints.Count > 0)
             sb.AppendLine("Constraints: " + string.Join("; ", ticket.Constraints));
         sb.AppendLine("\nApproved spec:\n" + Truncate(specMarkdown, 8000));
+        sb.AppendLine("\nExisting in-scope projects (new code MUST go under " +
+                      "one of these directories; lab/golden paths are refused):\n" +
+                      string.Join("\n", ImplementGuards.ListInScopeProjects(sandbox)));
         sb.AppendLine("\nRepo source files:\n" + string.Join("\n", repoFiles.Take(120)));
         // Small existing sources the model may need to edit, capped hard.
         var shown = 0;
@@ -770,20 +851,39 @@ public static class ImplementStation
         }
     }
 
-    private static async Task<(bool BuildOk, string Output, bool? TestsOk)>
-        BuildAndTestAsync(string sandbox, CancellationToken ct)
+    private static async Task<(bool BuildOk, string Output, bool? TestsOk,
+        List<string> BuiltProjects)> BuildAndTestAsync(
+        string sandbox, ImplementProposal proposal, CancellationToken ct)
     {
-        var buildTarget = FindBuildTarget(sandbox);
-        if (buildTarget is null)
-            return (false, "no .sln/.csproj found in sandbox; nothing to build", null);
-        var (ok, output) = await RunDotnetAsync(
-            $"build \"{buildTarget}\" --nologo -v q", sandbox, ct);
-        if (!ok) return (false, output, null);
+        // Build every project that owns a changed .cs file, specifically —
+        // building some other project green proves nothing about the patch.
+        var owners = proposal.Files
+            .Select(f => f.Path.Trim().Replace('\\', '/'))
+            .Where(p => p.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            .Select(p => ImplementGuards.OwningProject(sandbox, p.Split('/')))
+            .Where(o => o is not null).Select(o => o!.Value.Csproj)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var targets = owners.Count > 0 ? owners
+            : FindBuildTarget(sandbox) is { } fallback
+                ? new List<string> { Path.GetRelativePath(sandbox, fallback).Replace('\\', '/') }
+                : new List<string>();
+        if (targets.Count == 0)
+            return (false, "no .sln/.csproj found in sandbox; nothing to build",
+                    null, targets);
+        var output = "";
+        foreach (var target in targets)
+        {
+            var (ok, buildOutput) = await RunDotnetAsync(
+                $"build \"{Path.Combine(sandbox, target)}\" --nologo -v q",
+                sandbox, ct);
+            output += $"[{target}]\n" + buildOutput + "\n";
+            if (!ok) return (false, output, null, targets);
+        }
         var testProject = FindTestProject(sandbox);
-        if (testProject is null) return (true, output, null);
+        if (testProject is null) return (true, output, null, targets);
         var (testOk, testOutput) = await RunDotnetAsync(
             $"test \"{testProject}\" --nologo -v q", sandbox, ct);
-        return (true, output + "\n" + testOutput, testOk);
+        return (true, output + "\n" + testOutput, testOk, targets);
     }
 
     private static string? FindBuildTarget(string sandbox)
