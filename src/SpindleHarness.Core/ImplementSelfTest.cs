@@ -455,6 +455,46 @@ public static class ImplementSelfTest
                 r15.Status.StartsWith("completed") &&
                 minimalFake.LastMaxTokens == ImplementStation.MaxOutputTokens &&
                 minimalFake.LastUserPrompt.Length <= ImplementStation.MaxPromptChars + 20);
+
+            // Small-file budgets: oversize full-file content refused with
+            // repair feedback; one new small file completes instead.
+            var ws16 = MakeWorkspace(out _, out var t16); roots.Add(ws16);
+            var oversizeCode = GoodCode + "\n// " + new string('x', 9000) + "\n";
+            var oversizeThenGood = new FakeGateway(
+                Proposal("RetryHelper.cs", oversizeCode),
+                Proposal("PaymentRetry.cs", GoodCode));
+            var r16 = ImplementStation.RunAsync(ws16, t16.Id, oversizeThenGood,
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("budget: oversize file refused, repair new small file completes",
+                r16.Status.StartsWith("completed") && r16.Iterations == 2 &&
+                r16.ChangedFiles.SequenceEqual(new[] { "PaymentRetry.cs" }) &&
+                ImplementStation.MaxFiles == 3 &&
+                ImplementStation.MaxFileChars == 8000 &&
+                ImplementStation.MaxTotalChars == 16000);
+
+            // Large existing / core infrastructure rewrite refused: the
+            // AgentLoop.cs shape from the 2027-01-01 force run.
+            var ws17 = MakeWorkspace(out _, out var t17); roots.Add(ws17);
+            var largeExisting = "namespace Demo;\npublic static class AgentLoop\n{\n" +
+                string.Join("\n", Enumerable.Range(0, 300)
+                    .Select(i => $"    public static int Step{i}() => {i}; // padding padding")) +
+                "\n}\n";
+            File.WriteAllText(Path.Combine(ws17, "AgentLoop.cs"), largeExisting);
+            var rewriteThenGood = new FakeGateway(
+                Proposal("AgentLoop.cs", GoodCode),
+                Proposal("PaymentRetry.cs", GoodCode));
+            var r17 = ImplementStation.RunAsync(ws17, t17.Id, rewriteThenGood,
+                "fake-model", dryRun: false, maxIters: 3, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            var sandboxAgentLoop = Path.Combine(ws17,
+                ImplementStation.SandboxRefFor(t17.Id), "AgentLoop.cs");
+            Check("budget: large/core existing rewrite refused, new file completes, original intact",
+                r17.Status.StartsWith("completed") && r17.Iterations == 2 &&
+                r17.ChangedFiles.SequenceEqual(new[] { "PaymentRetry.cs" }) &&
+                File.ReadAllText(sandboxAgentLoop) == largeExisting &&
+                ImplementGuards.RewriteViolations("AgentLoop.cs",
+                    largeExisting, GoodCode, t17).Count >= 2);
         }
         finally
         {

@@ -15,7 +15,13 @@ namespace SpindleHarness.Core;
 //     under src/ (or a root project) that actually includes the file, and
 //     the verifier builds that owning project specifically;
 //   - placeholder: TODO/FIXME/placeholder/NotImplemented/stub returns are
-//     refused when acceptance checks require real behavior.
+//     refused when acceptance checks require real behavior;
+//   - rewrite: full-file rewrites of existing large files (>8000 chars),
+//     proposals deleting >30% of an existing file's lines, and edits to
+//     core infrastructure files are refused unless the ticket explicitly
+//     names the exact path — the 2027-01-01 force run rewrote
+//     AgentLoop.cs at 34-38K chars, truncating the JSON and leaving a
+//     +37/-98 destructive patch. New work is one new small file.
 public static class ImplementGuards
 {
     public static string? ScopeViolation(string path, TicketWorkOrder? ticket)
@@ -165,5 +171,61 @@ public static class ImplementGuards
                lower[^1].Contains("eval-results") ||
                lower.Any(x => x is "golden" or "golden-tasks" or "fixtures"
                                   or "fixture" or "testdata");
+    }
+
+    // Core infrastructure: stations, ticket state, gateway, policy and
+    // verifier machinery. A feature ticket never needs to rewrite these;
+    // only a ticket explicitly naming the exact path may touch them.
+    private static readonly HashSet<string> CoreInfrastructureFiles =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "AgentLoop.cs", "ImplementStation.cs", "ImplementGuards.cs",
+            "SpecStation.cs", "TriageStation.cs", "BuildBreakStation.cs",
+            "CodeReviewStation.cs", "ReadinessStation.cs", "TicketStore.cs",
+            "TicketWorkOrder.cs", "HandoffPacket.cs", "ModelGateway.cs",
+            "Policy.cs", "Verifier.cs", "Mcp.cs", "UiServer.cs",
+            "HarnessConfig.cs", "StationCatalog.cs", "EntryAssessment.cs",
+            "WorkQueue.cs", "Memory.cs", "Trace.cs", "RunState.cs",
+            "RepositoryProvider.cs", "GitHubIssuesProvider.cs",
+            "IntakeImporter.cs", "StorySummary.cs",
+        };
+
+    /// Existing-file rewrite guard, run pre-write against sandbox content.
+    /// Refuses: core infrastructure edits, full rewrites of files over the
+    /// per-file budget, and proposals deleting >30% of existing lines.
+    /// The repair instruction is always the same: one new small component
+    /// file under the same project.
+    public static List<string> RewriteViolations(string norm,
+        string existing, string proposed, TicketWorkOrder? ticket)
+    {
+        var errors = new List<string>();
+        if (ticket is not null && TicketExplicitlyTargets(ticket, norm))
+            return errors;
+        var file = norm.Split('/')[^1];
+        var dir = norm.Contains('/') ? norm[..norm.LastIndexOf('/')] : ".";
+        var advice = $"create ONE NEW small component file under {dir}/ " +
+                     "(named after the component, under 150 lines) instead";
+        if (CoreInfrastructureFiles.Contains(file))
+            errors.Add($"core infrastructure rewrite refused: {norm} is " +
+                       $"harness machinery, not a feature target; {advice} " +
+                       "(the ticket must explicitly name this path to override)");
+        if (existing.Length > ImplementStation.MaxFileChars)
+            errors.Add($"existing large file rewrite refused: {norm} is " +
+                       $"{existing.Length} chars > {ImplementStation.MaxFileChars}; " +
+                       $"full-file contents truncate the JSON; {advice}");
+        var existingLines = existing.Replace("\r\n", "\n").Split('\n')
+            .Where(l => l.Trim().Length > 0).ToList();
+        if (existingLines.Count >= 20)
+        {
+            var proposedLines = new HashSet<string>(
+                proposed.Replace("\r\n", "\n").Split('\n')
+                    .Select(l => l.Trim()).Where(l => l.Length > 0));
+            var deleted = existingLines.Count(l => !proposedLines.Contains(l.Trim()));
+            if (deleted > existingLines.Count * 0.30)
+                errors.Add($"destructive rewrite refused: {norm} deletes " +
+                           $"{deleted}/{existingLines.Count} existing lines " +
+                           $"(>30%); {advice}");
+        }
+        return errors;
     }
 }

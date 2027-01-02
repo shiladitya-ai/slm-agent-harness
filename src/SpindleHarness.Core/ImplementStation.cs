@@ -84,9 +84,17 @@ public sealed class ImplementResult
 
 public static class ImplementStation
 {
-    public const int MaxFiles = 12;
-    public const int MaxFileBytes = 64 * 1024;
-    public const int MaxTotalBytes = 256 * 1024;
+    // Small-file proposal budgets (2027-01-01 force run): the model
+    // rewrote AgentLoop.cs as one 34-38K-char full-file content, the
+    // JSON truncated mid-string, and the surviving patch was +37/-98
+    // destructive. Full-file proposals must stay small enough to close
+    // the JSON well inside the output cap: at most 3 files, 8000 chars
+    // each, 16000 total, 200 lines each. Bigger work is a new small
+    // component file, not a rewrite of an existing large file.
+    public const int MaxFiles = 3;
+    public const int MaxFileChars = 8000;
+    public const int MaxTotalChars = 16000;
+    public const int MaxFileLines = 200;
     // Implement emits full file contents, so it needs a larger output
     // budget than classification stations (512-2048). 8192 output tokens
     // only fits the 16K context because BuildPrompt is hard-capped below;
@@ -163,7 +171,8 @@ public static class ImplementStation
         if (proposal.Summary.Trim().Length < 10) errors.Add("summary missing or too thin");
         if (proposal.Files.Count == 0) errors.Add("no files proposed");
         if (proposal.Files.Count > MaxFiles)
-            errors.Add($"too many files: {proposal.Files.Count} > {MaxFiles}");
+            errors.Add($"too many files: {proposal.Files.Count} > {MaxFiles}; " +
+                       "create ONE NEW small component file instead");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long total = 0;
         foreach (var f in proposal.Files)
@@ -175,18 +184,27 @@ public static class ImplementStation
             errors.AddRange(ImplementGuards.PlaceholderViolations(f));
             var norm = f.Path.Trim().Replace('\\', '/');
             if (!seen.Add(norm)) errors.Add($"duplicate file path: {norm}");
-            var bytes = Encoding.UTF8.GetByteCount(f.Content ?? "");
-            total += bytes;
-            if (bytes == 0) errors.Add($"empty content: {norm}");
-            if (bytes > MaxFileBytes) errors.Add($"file too large ({bytes} bytes): {norm}");
+            var chars = (f.Content ?? "").Length;
+            total += chars;
+            if (chars == 0) errors.Add($"empty content: {norm}");
+            if (chars > MaxFileChars)
+                errors.Add($"file too large ({chars} chars > {MaxFileChars}): {norm}; " +
+                           "do not rewrite an existing large file — create ONE NEW " +
+                           "small component file (e.g. PaymentRetry.cs) under the " +
+                           "same project, under 150 lines");
+            var lines = (f.Content ?? "").Count(c => c == '\n') + 1;
+            if (lines > MaxFileLines)
+                errors.Add($"file too long ({lines} lines > {MaxFileLines}): {norm}; " +
+                           "keep the new component compact, under 150 lines");
             if (f.Rationale.Trim().Length == 0) f.Rationale = "mapped to acceptance checks";
             foreach (var id in f.AcceptanceCheckIds)
                 if (!ticket.AcceptanceChecks.Any(c =>
                         string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
                     errors.Add($"unknown acceptance check id {id} on {norm}");
         }
-        if (total > MaxTotalBytes)
-            errors.Add($"total proposal too large: {total} > {MaxTotalBytes} bytes");
+        if (total > MaxTotalChars)
+            errors.Add($"total proposal too large: {total} > {MaxTotalChars} chars; " +
+                       "create ONE NEW small component file instead");
         foreach (var check in ticket.AcceptanceChecks)
         {
             var mapped = proposal.Files.Any(f => f.AcceptanceCheckIds.Any(id =>
@@ -239,6 +257,9 @@ public static class ImplementStation
             var target = Path.Combine(sandbox, norm);
             if (File.Exists(target) && IsTestLike(norm))
                 errors.Add($"overwriting existing test file refused: {norm}");
+            if (File.Exists(target))
+                errors.AddRange(ImplementGuards.RewriteViolations(
+                    norm, File.ReadAllText(target), f.Content ?? "", ticket));
             if (norm.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
             {
                 // Compilation coverage (2027-01-01 gate): the owning
@@ -301,7 +322,15 @@ public static class ImplementStation
         "from a human-approved spec. Output ONLY the JSON object matching the " +
         "schema: full file contents (not diffs), paths relative to the repo " +
         "root. JSON ONLY: no markdown fences, no prose before or after. " +
-        "Prefer ONE small file; keep summary/rationale/evidence terse. " +
+        "HARD BUDGETS: at most 3 files, at most 8000 chars per file, " +
+        "16000 chars total, under 150 lines per file — oversize proposals " +
+        "are refused and truncate the JSON. Prefer ONE NEW small file " +
+        "named after the component (e.g. PaymentRetry.cs); keep " +
+        "summary/rationale/evidence terse. " +
+        "NEVER rewrite an existing large file and never modify " +
+        "AgentLoop.cs or other core infrastructure files unless the " +
+        "ticket explicitly names that exact path; add a new component " +
+        "file under the same project instead. " +
         "Each file mapped to the acceptance check ids it satisfies. " +
         "Never touch .spindle, .git, .github/workflows, secret files, or " +
         "build output. Build/CI definition files (.csproj, .props, " +
@@ -407,7 +436,7 @@ public static class ImplementStation
                 $"plan: verify approved spec hash {specHash[..12]} (done, from disk)",
                 $"plan: sandbox {sandboxRef} (git worktree if repo, else copy; working tree untouched)",
                 $"plan: branch {branch} recorded; no commit/push/merge in this station",
-                $"plan: model {(gateway is null ? "none (scaffold only, cannot complete)" : modelName)} proposes <= {MaxFiles} jailed files, <={MaxTotalBytes / 1024}KB total",
+                $"plan: model {(gateway is null ? "none (scaffold only, cannot complete)" : modelName)} proposes <= {MaxFiles} jailed files, <={MaxFileChars} chars/file, <={MaxTotalChars} chars total",
                 $"plan: deterministic dotnet build (+test if test project) in sandbox; repair loop max {maxIters} iterations",
                 $"plan: patch -> {PatchRefFor(ticketId)}; checks: {string.Join(", ", ticket.AcceptanceChecks.Select(c => c.Id))}",
                 $"repo context: {repoFiles.Count} source files indexed; prompt capped at {MaxPromptChars} chars (project list + relevant names only)",
@@ -869,7 +898,11 @@ public static class ImplementStation
                           string.Join(", ", prior.Files.Select(f => f.Path)));
         if (repairFeedback is not null)
             sb.AppendLine("\nREPAIR FEEDBACK:\n" + Truncate(repairFeedback, 3000));
-        sb.AppendLine("\nReturn ONLY the JSON proposal now (no fences, no prose). Prefer one small file.");
+        sb.AppendLine("\nReturn ONLY the JSON proposal now (no fences, no prose). " +
+                          $"Budgets: <={MaxFiles} files, <={MaxFileChars} chars/file, " +
+                          $"<={MaxTotalChars} chars total, under 150 lines/file. " +
+                          "Create ONE NEW small component file; do not rewrite " +
+                          "existing large or core infrastructure files.");
         return Truncate(sb.ToString(), MaxPromptChars);
     }
 

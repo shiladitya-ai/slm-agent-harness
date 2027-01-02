@@ -22,9 +22,17 @@ verified by the compiler — never by the model's own claim.
   definition files `.csproj`/`.props`/`.targets`/YAML refused: MSBuild
   Exec and pipeline YAML execute outside the sandbox and can weaken
   the verifier; code must compile inside an existing project),
-  ≤12 files, ≤64KB/file, ≤256KB total, each file mapped to acceptance
-  check ids, every ticket check mapped. A rejected proposal writes nothing
-  and returns validation errors as repair feedback.
+  **small-file budgets: ≤3 files, ≤8000 chars/file, ≤16000 chars total,
+  ≤200 lines/file** (prompt asks under 150 lines), each file mapped to
+  acceptance check ids, every ticket check mapped. A rejected proposal
+  writes nothing and returns validation errors as repair feedback:
+  create ONE NEW small component file.
+- **Rewrite guard**: full-file rewrites of existing files over 8000
+  chars, proposals deleting >30% of an existing file's lines, and edits
+  to core infrastructure files (`AgentLoop.cs`, stations, ticket state,
+  gateway, policy, verifier…) are refused pre-write unless the ticket
+  explicitly names the exact path. New work is a new small component
+  file under the same project, named after the component.
 - **Verifier**: `dotnet build` in the sandbox (solution preferred, else the
   executable project), plus `dotnet test` when a test project exists.
   A changed `.cs` file outside any existing project's directory is
@@ -170,3 +178,39 @@ git status
 
 If it still fails unparseable, the evidence line names the trace file
 — paste its `rawHead`/`rawTail`/`rawLength` for diagnosis.
+
+## Small-file proposal budgets (2027-01-01 second force-run finding)
+
+Diagnostics worked and named the real failure: the model rewrote
+`src/SpindleHarness.Core/AgentLoop.cs` as one 34-38K-char full-file
+content, the JSON truncated mid-string (`$.files[0].content`), and the
+surviving patch was +37/-98 destructive. Full-file proposals that big
+cannot close inside the output cap, and rewriting core infrastructure
+for a feature ticket is never the right shape.
+
+- Budgets enforced in prompt and validation: **≤3 files, ≤8000
+  chars/file, ≤16000 chars total, ≤200 lines/file**; oversize is
+  refused with repair feedback to create ONE NEW small component file
+  (e.g. `PaymentRetry.cs`), under 150 lines.
+- Rewrite guard (pre-write, against sandbox content): existing file
+  over 8000 chars, >30% of existing lines deleted, or a core
+  infrastructure filename — refused unless the ticket explicitly
+  names the exact path.
+- Output cap stays 8192 tokens; the content budgets are what keep the
+  JSON closable. Eval tasks are small synthetic components and fit
+  the budgets unchanged.
+
+Gate rerun (self-test now 28/28):
+
+```powershell
+git pull
+dotnet build src\SpindleHarness.Cli\SpindleHarness.Cli.csproj
+dotnet run --project src\SpindleHarness.Cli -- implement selftest
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e --force
+Get-Content .spindle\patches\ticket-20261231062343-5f082e.patch
+git status
+```
+
+Expected: patch touches only a new small file under
+`src/SpindleHarness.Core/` (e.g. `PaymentRetry.cs`), `AgentLoop.cs`
+untouched, status `completed-manual-checks` pending test generation.
