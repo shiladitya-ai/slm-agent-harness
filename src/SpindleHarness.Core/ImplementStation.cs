@@ -74,6 +74,7 @@ public sealed class ImplementResult
     public bool UsedFallback { get; set; }
     public string Model { get; set; } = "";
     public List<string> Evidence { get; set; } = new();
+    public List<string> RawTraceRefs { get; set; } = new();
     public List<string> ValidationErrors { get; set; } = new();
     public string BuildOutputTail { get; set; } = "";
     public bool Applied { get; set; }
@@ -86,6 +87,14 @@ public static class ImplementStation
     public const int MaxFiles = 12;
     public const int MaxFileBytes = 64 * 1024;
     public const int MaxTotalBytes = 256 * 1024;
+    // Implement emits full file contents, so it needs a larger output
+    // budget than classification stations (512-2048). 8192 output tokens
+    // only fits the 16K context because BuildPrompt is hard-capped below;
+    // the 2027-01-01 force run sent ~50K chars of context, leaving no
+    // room to finish the JSON (3x unparseable, likely truncation).
+    public const int MaxOutputTokens = 8192;
+    public const int MaxParseRetries = 2;
+    public const int MaxPromptChars = 14000;
 
     // Proposal allowlist deliberately excludes build/CI definition files
     // (.csproj/.props/.targets/.yml/.yaml): MSBuild Exec targets and
@@ -170,7 +179,7 @@ public static class ImplementStation
             total += bytes;
             if (bytes == 0) errors.Add($"empty content: {norm}");
             if (bytes > MaxFileBytes) errors.Add($"file too large ({bytes} bytes): {norm}");
-            if (f.Rationale.Trim().Length == 0) errors.Add($"rationale missing: {norm}");
+            if (f.Rationale.Trim().Length == 0) f.Rationale = "mapped to acceptance checks";
             foreach (var id in f.AcceptanceCheckIds)
                 if (!ticket.AcceptanceChecks.Any(c =>
                         string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
@@ -265,14 +274,19 @@ public static class ImplementStation
                file.Contains("SelfTest", StringComparison.OrdinalIgnoreCase);
     }
 
+    // Minimal schema: only summary + files are required. assumptions,
+    // rationale and checkEvidence are optional — every required field is
+    // output tokens a 4B model must spend before closing the JSON, and
+    // truncation mid-object is the dominant parse failure. Deterministic
+    // validation still enforces mapping/coverage on what is present.
     private static readonly JsonElement Schema = JsonDocument.Parse("""
         {"type":"object","additionalProperties":false,
-         "required":["summary","assumptions","files","checkEvidence"],
+         "required":["summary","files"],
          "properties":{
           "summary":{"type":"string"},
           "assumptions":{"type":"array","items":{"type":"string"}},
           "files":{"type":"array","items":{"type":"object","additionalProperties":false,
-            "required":["path","content","rationale","acceptanceCheckIds"],
+            "required":["path","content","acceptanceCheckIds"],
             "properties":{"path":{"type":"string"},"content":{"type":"string"},
              "rationale":{"type":"string"},
              "acceptanceCheckIds":{"type":"array","items":{"type":"string"}}}}},
@@ -286,7 +300,9 @@ public static class ImplementStation
         "You are the Implement station of a software factory. You write code " +
         "from a human-approved spec. Output ONLY the JSON object matching the " +
         "schema: full file contents (not diffs), paths relative to the repo " +
-        "root, each file mapped to the acceptance check ids it satisfies. " +
+        "root. JSON ONLY: no markdown fences, no prose before or after. " +
+        "Prefer ONE small file; keep summary/rationale/evidence terse. " +
+        "Each file mapped to the acceptance check ids it satisfies. " +
         "Never touch .spindle, .git, .github/workflows, secret files, or " +
         "build output. Build/CI definition files (.csproj, .props, " +
         ".targets, YAML) are refused: code must compile inside an " +
@@ -394,7 +410,8 @@ public static class ImplementStation
                 $"plan: model {(gateway is null ? "none (scaffold only, cannot complete)" : modelName)} proposes <= {MaxFiles} jailed files, <={MaxTotalBytes / 1024}KB total",
                 $"plan: deterministic dotnet build (+test if test project) in sandbox; repair loop max {maxIters} iterations",
                 $"plan: patch -> {PatchRefFor(ticketId)}; checks: {string.Join(", ", ticket.AcceptanceChecks.Select(c => c.Id))}",
-                $"repo context: {repoFiles.Count} source files visible to the model (lab/golden excluded)",
+                $"repo context: {repoFiles.Count} source files indexed; prompt capped at {MaxPromptChars} chars (project list + relevant names only)",
+                $"plan: output cap {MaxOutputTokens} tokens; up to {MaxParseRetries} parse retries do not consume build iterations; raw traces -> .spindle/traces/",
                 $"in-scope projects for new code: {string.Join(", ", ImplementGuards.ListInScopeProjects(workspace))}",
                 force && entry.State == StationState.Completed
                     ? "plan: --force will supersede the completed implement and invalidate downstream stations"
@@ -430,37 +447,61 @@ public static class ImplementStation
         var buildPassed = false;
         bool? testsPassed = null;
 
+        // Build/validation iterations are the scarce budget; parse
+        // failures get up to MaxParseRetries extra attempts that do not
+        // consume them (a truncated JSON object is a transport failure,
+        // not a code-quality signal).
+        var parseRetriesUsed = 0;
+        var attempt = 0;
         for (var iter = 1; iter <= maxIters; iter++)
         {
             result.Iterations = iter;
-            var userPrompt = BuildPrompt(ticket, specMarkdown, repoFiles,
-                sandbox, proposal, repairFeedback);
-            string raw;
-            try
-            {
-                result.ModelCalls++;
-                raw = await gateway.CompleteStructuredAsync(
-                    SystemPrompt, userPrompt, Schema, 8192, ct);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-            {
-                result.Evidence.Add($"model unavailable at iteration {iter}: {ex.Message}");
-                break;
-            }
             ImplementProposal? parsed = null;
-            try
+            while (parsed is null)
             {
-                parsed = JsonSerializer.Deserialize<ImplementProposal>(raw,
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                attempt++;
+                var userPrompt = BuildPrompt(ticket, specMarkdown, repoFiles,
+                    sandbox, proposal, repairFeedback);
+                string raw;
+                try
+                {
+                    result.ModelCalls++;
+                    raw = await gateway.CompleteStructuredAsync(
+                        SystemPrompt, userPrompt, Schema, MaxOutputTokens, ct);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    result.Evidence.Add($"model unavailable at iteration {iter}: {ex.Message}");
+                    goto LoopDone;
+                }
+                var traceRef = WriteRawTrace(workspace, ticketId, iter, attempt,
+                    raw, userPrompt.Length);
+                result.RawTraceRefs.Add(traceRef);
+                if (TryParseProposal(raw, out parsed, out var parseError))
+                    break;
+                var head = SanitizeForEvidence(raw[..Math.Min(240, raw.Length)]);
+                var tail = SanitizeForEvidence(raw[^Math.Min(240, raw.Length)..]);
+                result.Evidence.Add(
+                    $"iteration {iter} attempt {attempt}: unparseable proposal " +
+                    $"(raw {raw.Length} chars, parse error: {parseError}); " +
+                    $"head: {head} | tail: {tail} | raw trace {traceRef}");
+                if (parseRetriesUsed >= MaxParseRetries)
+                {
+                    result.Evidence.Add(
+                        $"parse retries exhausted ({MaxParseRetries}); " +
+                        "see raw traces under .spindle/traces/");
+                    goto LoopDone;
+                }
+                parseRetriesUsed++;
+                repairFeedback =
+                    "previous output was not valid proposal JSON. Exact parse error: " +
+                    parseError + "\nReply with JSON ONLY (no markdown fences, no prose). " +
+                    "Minimal shape: {\"summary\":\"...\",\"files\":[{\"path\":\"src/<Project>/File.cs\"," +
+                    "\"content\":\"...\",\"acceptanceCheckIds\":[\"ac-1\"]}]}. " +
+                    "Prefer ONE small file and terse text so the JSON closes " +
+                    "well inside the output budget. Resubmit the full proposal.";
             }
-            catch (JsonException ex)
-            {
-                repairFeedback = $"previous output was not valid proposal JSON: {ex.Message}";
-                result.Evidence.Add($"iteration {iter}: unparseable proposal, repair feedback sent");
-                continue;
-            }
-            if (parsed is null) { repairFeedback = "previous output was empty"; continue; }
-            proposal = parsed;
+            proposal = parsed!;
             var errors = Validate(proposal, ticket);
             errors.AddRange(ValidateAgainstSandbox(proposal, sandbox, ticket));
             result.ValidationErrors = errors;
@@ -468,7 +509,7 @@ public static class ImplementStation
             {
                 repairFeedback = "proposal rejected by deterministic validation:\n- " +
                                  string.Join("\n- ", errors) +
-                                 "\nFix every item and resubmit the full proposal.";
+                                 "\nFix every item and resubmit the full proposal as JSON only, preferably one small file.";
                 result.Evidence.Add($"iteration {iter}: validation rejected " +
                                     $"({errors.Count} error(s)); nothing written");
                 continue;
@@ -483,14 +524,16 @@ public static class ImplementStation
             result.Evidence.Add($"iteration {iter}: build {(ok ? "PASS" : "FAIL")} " +
                 $"[{string.Join(", ", builtProjects)}]" +
                 (testOk is null ? "; no test project found"
-                 : $"; tests {(testOk.Value ? "PASS" : "FAIL")}"));
+                 : $" ; tests {(testOk.Value ? "PASS" : "FAIL")}"));
             if (ok && testOk != false) break;
             repairFeedback =
                 "the sandbox build/test failed. Compiler/test output (tail):\n" +
-                Tail(output, 4000) +
-                "\nFix the code and resubmit the FULL proposal (all files, " +
-                "complete contents). Do not weaken acceptance checks.";
+                Tail(output, 3000) +
+                "\nFix the code and resubmit the FULL proposal as JSON only " +
+                "(all files, complete contents, preferably one small file). " +
+                "Do not weaken acceptance checks.";
         }
+        LoopDone:
 
         result.BuildPassed = buildPassed;
         result.TestsPassed = testsPassed;
@@ -785,35 +828,168 @@ public static class ImplementStation
         List<string> repoFiles, string sandbox, ImplementProposal? prior,
         string? repairFeedback)
     {
+        // Hard context budget: 16K-token context must hold system + this
+        // prompt + up to MaxOutputTokens of JSON. The pre-fix prompt
+        // (spec 8K + 120 filenames + 6 source files up to 6K each)
+        // could exceed 50K chars and starve the output into truncation.
         var sb = new StringBuilder();
         sb.AppendLine($"Ticket: {ticket.Goal} (risk {ticket.RiskTier})");
         sb.AppendLine("Acceptance checks:");
         foreach (var c in ticket.AcceptanceChecks)
             sb.AppendLine($"- {c.Id}: {c.Description}");
         if (ticket.Constraints.Count > 0)
-            sb.AppendLine("Constraints: " + string.Join("; ", ticket.Constraints));
-        sb.AppendLine("\nApproved spec:\n" + Truncate(specMarkdown, 8000));
+            sb.AppendLine("Constraints: " + Truncate(string.Join("; ", ticket.Constraints), 600));
+        sb.AppendLine("\nApproved spec:\n" + Truncate(specMarkdown, 4000));
         sb.AppendLine("\nExisting in-scope projects (new code MUST go under " +
                       "one of these directories; lab/golden paths are refused):\n" +
                       string.Join("\n", ImplementGuards.ListInScopeProjects(sandbox)));
-        sb.AppendLine("\nRepo source files:\n" + string.Join("\n", repoFiles.Take(120)));
-        // Small existing sources the model may need to edit, capped hard.
-        var shown = 0;
-        foreach (var rel in repoFiles.Where(p => p.EndsWith(".cs") || p.EndsWith(".csproj")))
+        // Relevant names only: src/ sources + project files, capped.
+        var names = repoFiles
+            .Where(p => p.StartsWith("src/", StringComparison.OrdinalIgnoreCase) ||
+                        p.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            .Take(40).ToList();
+        sb.AppendLine("\nRelevant repo files:\n" +
+                      Truncate(string.Join("\n", names), 2500));
+        // At most two small existing sources (project file first), capped
+        // in total — enough to match conventions, not a repo dump.
+        var shownChars = 0; var shown = 0;
+        foreach (var rel in names
+                     .OrderBy(p => p.EndsWith(".csproj") ? 0 : 1)
+                     .Where(p => p.EndsWith(".cs") || p.EndsWith(".csproj")))
         {
-            if (shown >= 6) break;
+            if (shown >= 2 || shownChars >= 3000) break;
             var path = Path.Combine(sandbox, rel);
-            if (!File.Exists(path) || new FileInfo(path).Length > 6000) continue;
-            sb.AppendLine($"\n--- {rel} ---\n" + File.ReadAllText(path));
-            shown++;
+            if (!File.Exists(path) || new FileInfo(path).Length > 4000) continue;
+            var text = Truncate(File.ReadAllText(path), 3000 - shownChars);
+            sb.AppendLine($"\n--- {rel} ---\n" + text);
+            shownChars += text.Length; shown++;
         }
         if (prior is not null)
             sb.AppendLine("\nYour previous proposal files: " +
                           string.Join(", ", prior.Files.Select(f => f.Path)));
         if (repairFeedback is not null)
-            sb.AppendLine("\nREPAIR FEEDBACK:\n" + repairFeedback);
-        sb.AppendLine("\nReturn the JSON proposal now.");
-        return sb.ToString();
+            sb.AppendLine("\nREPAIR FEEDBACK:\n" + Truncate(repairFeedback, 3000));
+        sb.AppendLine("\nReturn ONLY the JSON proposal now (no fences, no prose). Prefer one small file.");
+        return Truncate(sb.ToString(), MaxPromptChars);
+    }
+
+    /// Tolerant proposal parser: strips markdown fences / surrounding
+    /// prose and extracts the outermost balanced JSON object before
+    /// deserializing. Schema-constrained decoding should already return
+    /// bare JSON; when it does not, recovering the object beats burning
+    /// a repair iteration. Truncated JSON still fails — with the exact
+    /// error surfaced for evidence and repair feedback.
+    public static bool TryParseProposal(string raw,
+        out ImplementProposal? proposal, out string error)
+    {
+        proposal = null; error = "";
+        if (string.IsNullOrWhiteSpace(raw)) { error = "empty output"; return false; }
+        var candidates = new List<string> { raw.Trim().TrimStart('\uFEFF') };
+        var fenced = ExtractFenced(raw);
+        if (fenced is not null) candidates.Add(fenced);
+        var extracted = ExtractJsonObject(raw);
+        if (extracted is not null) candidates.Add(extracted);
+        JsonException? last = null;
+        foreach (var candidate in candidates.Distinct())
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<ImplementProposal>(candidate,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (parsed is null) continue;
+                parsed.Summary ??= "";
+                parsed.Assumptions ??= new();
+                parsed.Files ??= new();
+                parsed.CheckEvidence ??= new();
+                foreach (var f in parsed.Files)
+                {
+                    f.Path ??= ""; f.Content ??= ""; f.Rationale ??= "";
+                    f.AcceptanceCheckIds ??= new();
+                }
+                proposal = parsed!;
+                return true;
+            }
+            catch (JsonException ex) { last = ex; }
+        }
+        error = last is null ? "no JSON object found in output"
+            : $"{last.Message} (line {last.LineNumber}, byte {last.BytePositionInLine})";
+        return false;
+    }
+
+    private static string? ExtractFenced(string raw)
+    {
+        var start = raw.IndexOf("```", StringComparison.Ordinal);
+        if (start < 0) return null;
+        var bodyStart = raw.IndexOf('\n', start);
+        if (bodyStart < 0) return null;
+        var end = raw.IndexOf("```", bodyStart, StringComparison.Ordinal);
+        return end < 0 ? raw[(bodyStart + 1)..] : raw[(bodyStart + 1)..end];
+    }
+
+    /// Outermost balanced {...} respecting JSON strings/escapes.
+    /// Returns null when braces never balance (truncated output).
+    private static string? ExtractJsonObject(string raw)
+    {
+        var start = raw.IndexOf('{');
+        if (start < 0) return null;
+        var depth = 0; var inString = false; var escaped = false;
+        for (var i = start; i < raw.Length; i++)
+        {
+            var ch = raw[i];
+            if (inString)
+            {
+                if (escaped) escaped = false;
+                else if (ch == '\\') escaped = true;
+                else if (ch == '"') inString = false;
+                continue;
+            }
+            if (ch == '"') inString = true;
+            else if (ch == '{') depth++;
+            else if (ch == '}' && --depth == 0)
+                return raw[start..(i + 1)];
+        }
+        return null;
+    }
+
+    /// Raw-output diagnostics: every model attempt is traced under
+    /// .spindle/traces/ (sanitized, truncated) so an unparseable run is
+    /// diagnosable after the fact instead of a bare evidence line.
+    private static string WriteRawTrace(string workspace, string ticketId,
+        int iter, int attempt, string raw, int promptChars)
+    {
+        var refPath = $".spindle/traces/{ticketId}-implement-iter{iter}-attempt{attempt}.json";
+        var full = Path.Combine(workspace, refPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var payload = new
+        {
+            ticketId, station = "implement", iteration = iter, attempt,
+            promptChars, maxOutputTokens = MaxOutputTokens,
+            rawLength = raw.Length,
+            rawHead = SanitizeForEvidence(raw[..Math.Min(1000, raw.Length)]),
+            rawTail = SanitizeForEvidence(raw[^Math.Min(1000, raw.Length)..]),
+            rawSanitizedTruncated = SanitizeForEvidence(Truncate(raw, 20000)),
+        };
+        File.WriteAllText(full,
+            JsonSerializer.Serialize(payload, TicketStore.JsonOptions));
+        return refPath;
+    }
+
+    /// Single-line, secret-redacted snippet safe for evidence/traces.
+    public static string SanitizeForEvidence(string text)
+    {
+        var oneLine = text.Replace("\r", " ").Replace("\n", " ");
+        foreach (var marker in new[] { "token", "password", "secret", "api_key", "apikey" })
+        {
+            var idx = 0;
+            while ((idx = oneLine.IndexOf(marker, idx,
+                       StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                var end = Math.Min(oneLine.Length, idx + marker.Length + 40);
+                oneLine = oneLine[..idx] + marker + "=[redacted]" + oneLine[end..];
+                idx += marker.Length + 11;
+            }
+        }
+        return oneLine.Length <= 600 ? oneLine : oneLine[..600] + "…";
     }
 
     private static void ApplyProposal(string sandbox, ImplementProposal proposal,

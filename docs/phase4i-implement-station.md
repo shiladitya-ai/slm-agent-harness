@@ -128,3 +128,45 @@ Expected: self-test `ALL PASS (22/22)`; force rerun invalidates
 downstream, patch touches only `src/<ExistingProject>/` files, build
 evidence names the owning project, status `completed-manual-checks`
 (no test project yet), working tree untouched.
+
+
+## Proposal parsing robustness (2027-01-01 force-run finding)
+
+The audited force rerun failed with 3× `unparseable proposal` and no
+diagnostics. Audit: the output cap was already 8192 tokens, but the
+prompt could exceed ~50K chars (spec 8K + 120 filenames + up to six
+6K source files) against a 16K context — starving the JSON output
+into truncation, and every parse failure burned a build iteration.
+
+- **Prompt hard-capped** at 14,000 chars: spec truncated to 4K,
+  relevant `src/` names only (≤40, ≤2.5K chars), at most two small
+  source snippets (≤3K total), repair feedback ≤3K.
+- **Minimal schema**: only `summary` + `files[]` required
+  (`path`/`content`/`acceptanceCheckIds` per file); assumptions,
+  rationale and check evidence optional. Prompt: JSON only, no
+  fences/prose, prefer one small file.
+- **Tolerant parser**: strips markdown fences/prose and extracts the
+  outermost balanced JSON object; truncated JSON still fails, with
+  the exact parse error, raw length and sanitized head/tail in
+  evidence.
+- **Parse retries separate**: up to 2 extra attempts that do not
+  consume build/validation iterations; repair feedback carries the
+  exact parse error + minimal-shape reminder + smaller-file guidance.
+- **Raw traces**: every attempt written sanitized/truncated to
+  `.spindle/traces/<ticket>-implement-iter<N>-attempt<M>.json`.
+- Output cap stays 8192 tokens (full file contents); with the capped
+  prompt it fits the 16K context with room to close the JSON.
+
+Gate rerun (self-test now 26/26):
+
+```powershell
+git pull
+dotnet build src\SpindleHarness.Cli\SpindleHarness.Cli.csproj
+dotnet run --project src\SpindleHarness.Cli -- implement selftest
+dotnet run --project src\SpindleHarness.Cli -- ticket implement . ticket-20261231062343-5f082e --force
+Get-Content .spindle\patches\ticket-20261231062343-5f082e.patch
+git status
+```
+
+If it still fails unparseable, the evidence line names the trace file
+— paste its `rawHead`/`rawTail`/`rawLength` for diagnosis.

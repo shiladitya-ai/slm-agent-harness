@@ -18,11 +18,15 @@ public static class ImplementSelfTest
     private sealed class FakeGateway(params string[] responses) : IModelGateway
     {
         public int Calls;
+        public int LastMaxTokens;
+        public string LastUserPrompt = "";
         public Task<string> CompleteStructuredAsync(string systemPrompt,
             string userPrompt, JsonElement schema, int maxTokens, CancellationToken ct)
         {
             var r = responses[Math.Min(Calls, responses.Length - 1)];
             Calls++;
+            LastMaxTokens = maxTokens;
+            LastUserPrompt = userPrompt;
             return Task.FromResult(r);
         }
     }
@@ -393,6 +397,64 @@ public static class ImplementSelfTest
                 r12b.Status.StartsWith("completed") &&
                 afterForce.Station("build-break-repair")!.State == StationState.Pending &&
                 afterForce.Station("implement")!.State == StationState.Completed);
+
+            // Parse robustness: fenced JSON recovered without repair.
+            var ws13 = MakeWorkspace(out _, out var t13); roots.Add(ws13);
+            var fenced = new FakeGateway(
+                "Here is the proposal:\n```json\n" +
+                Proposal("RetryHelper.cs", GoodCode) + "\n```\nDone.");
+            var r13 = ImplementStation.RunAsync(ws13, t13.Id, fenced,
+                "fake-model", dryRun: false, maxIters: 1, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("parse: fenced JSON with prose recovered, no repair needed",
+                r13.Status.StartsWith("completed") && r13.ModelCalls == 1 &&
+                r13.Iterations == 1);
+
+            // Truncated JSON: parse retry does not consume build iteration.
+            var ws14 = MakeWorkspace(out _, out var t14); roots.Add(ws14);
+            var truncated = Proposal("RetryHelper.cs", GoodCode);
+            truncated = truncated[..(truncated.Length / 2)];
+            var truncThenGood = new FakeGateway(truncated,
+                Proposal("RetryHelper.cs", GoodCode));
+            var r14 = ImplementStation.RunAsync(ws14, t14.Id, truncThenGood,
+                "fake-model", dryRun: false, maxIters: 1, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("parse: truncated JSON repaired within same iteration",
+                r14.Status.StartsWith("completed") && r14.Iterations == 1 &&
+                r14.ModelCalls == 2 &&
+                r14.Evidence.Any(e => e.Contains("unparseable proposal") &&
+                                       e.Contains("raw ") &&
+                                       e.Contains("parse error")));
+
+            // Raw traces written per attempt with diagnostics.
+            Check("parse: raw trace written under .spindle/traces with head/tail",
+                r14.RawTraceRefs.Count == 2 &&
+                r14.RawTraceRefs.All(r => File.Exists(Path.Combine(ws14, r))) &&
+                File.ReadAllText(Path.Combine(ws14, r14.RawTraceRefs[0]))
+                    .Contains("rawLength"));
+
+            // Minimal schema + context/token budgets.
+            var ws15 = MakeWorkspace(out _, out var t15); roots.Add(ws15);
+            var minimal = JsonSerializer.Serialize(new
+            {
+                summary = "Add retry helper with bounded attempts",
+                files = new[]
+                {
+                    new
+                    {
+                        path = "RetryHelper.cs", content = GoodCode,
+                        acceptanceCheckIds = new[] { "ac-1", "ac-2" },
+                    },
+                },
+            });
+            var minimalFake = new FakeGateway(minimal);
+            var r15 = ImplementStation.RunAsync(ws15, t15.Id, minimalFake,
+                "fake-model", dryRun: false, maxIters: 1, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check("parse: minimal proposal (no rationale/evidence) completes; prompt+token caps held",
+                r15.Status.StartsWith("completed") &&
+                minimalFake.LastMaxTokens == ImplementStation.MaxOutputTokens &&
+                minimalFake.LastUserPrompt.Length <= ImplementStation.MaxPromptChars + 20);
         }
         finally
         {
@@ -460,7 +522,7 @@ public static class ImplementSelfTest
                 var r = await ImplementStation.RunAsync(ws, ticket.Id, gateway,
                     modelName, dryRun: false, maxIters: 3, ct);
                 var green = r.Status.StartsWith("completed");
-                if (green && r.Iterations == 1) firstPass++;
+                if (green && r.Iterations == 1 && r.ModelCalls == 1) firstPass++;
                 if (green) afterRepair++;
                 Console.WriteLine($"{item.Id}  {(green ? "green" : "FAILED")} " +
                     $"iterations={r.Iterations} files={r.ChangedFiles.Count} " +
